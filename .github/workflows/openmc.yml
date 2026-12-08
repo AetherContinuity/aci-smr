@@ -1,0 +1,92 @@
+name: LDR lite OpenMC run
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model to run"
+        type: choice
+        default: pincell
+        options: [pincell, assembly, core, core3d]
+      assembly_type:
+        description: "Assembly type 1-6 (model=assembly only)"
+        default: "5"
+      rod_group:
+        description: "CR group fully inserted, e.g. R6 (model=core3d only; empty = ARO)"
+        default: ""
+      aro_keff:
+        description: "ARO keff for rod worth (only with rod_group; empty = skip)"
+        default: ""
+      particles:
+        description: "Particles per batch"
+        default: "2000"
+      batches:
+        description: "Total batches"
+        default: "40"
+      inactive:
+        description: "Inactive batches"
+        default: "10"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: omc
+          create-args: >-
+            python=3.12
+            openmc
+            numpy
+            matplotlib
+          condarc: |
+            channels:
+              - conda-forge
+
+      - name: Cache ENDF/B-VIII.0 HDF5 library
+        id: xs-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/endfb-viii.0-hdf5
+          key: endfb-viii.0-hdf5-v1
+
+      - name: Download ENDF/B-VIII.0 HDF5 library
+        if: steps.xs-cache.outputs.cache-hit != 'true'
+        run: |
+          wget -q -O endfb.tar.xz "https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz"
+          tar -xJf endfb.tar.xz -C ~
+          rm endfb.tar.xz
+          ls ~/endfb-viii.0-hdf5 | head
+
+      - name: Run model
+        shell: micromamba-shell {0}
+        env:
+          OPENMC_CROSS_SECTIONS: /home/runner/endfb-viii.0-hdf5/cross_sections.xml
+          OMP_NUM_THREADS: 4
+        run: |
+          mkdir -p work && cd work
+          cp ../ldr_lite_*.py ../ldr_postprocess.py .
+          ARGS="--model ${{ inputs.model }} --particles ${{ inputs.particles }} --batches ${{ inputs.batches }} --inactive ${{ inputs.inactive }}"
+          if [ "${{ inputs.model }}" = "assembly" ]; then ARGS="$ARGS --type ${{ inputs.assembly_type }}"; fi
+          if [ "${{ inputs.model }}" = "core3d" ] && [ -n "${{ inputs.rod_group }}" ]; then ARGS="$ARGS --rod ${{ inputs.rod_group }}"; fi
+          python ldr_lite_openmc.py $ARGS --run
+          if [ "${{ inputs.model }}" = "core3d" ]; then
+            POST=""
+            if [ -n "${{ inputs.rod_group }}" ] && [ -n "${{ inputs.aro_keff }}" ]; then
+              POST="--aro ${{ inputs.aro_keff }} --group ${{ inputs.rod_group }}"
+            fi
+            python ldr_postprocess.py $POST
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ldr-lite-${{ inputs.model }}-${{ github.run_number }}
+          path: |
+            work/*.png
+            work/statepoint.*.h5
+            work/model.xml
+            work/summary.h5
