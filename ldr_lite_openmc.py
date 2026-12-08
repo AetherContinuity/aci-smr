@@ -67,16 +67,52 @@ CARBON_NATURAL = False
 _C12_FRAC, _C13_FRAC = 0.9893, 0.0107
 
 
+_LIB = None
+
+
+def _library():
+    global _LIB
+    if _LIB is None:
+        try:
+            _LIB = openmc.data.DataLibrary.from_xml()
+        except Exception:
+            _LIB = False
+    return _LIB
+
+
+def _lib_has(name):
+    lib = _library()
+    return bool(lib) and lib.get_by_material(name) is not None
+
+
+def _sab_name(preferred='c_H_in_H2O'):
+    """S(a,b) table name: the preferred one if present, else the first library
+    entry starting with it (naming differs between libraries, e.g. JEFF 3.2)."""
+    if _lib_has(preferred):
+        return preferred
+    lib = _library()
+    if lib:
+        for e in lib.libraries:
+            for n in e['materials']:
+                if n.startswith(preferred):
+                    print(f'NOTE: using S(a,b) table {n} instead of {preferred}')
+                    return n
+    return preferred
+
+
 def _mat(name, atoms, sab=None):
     m = openmc.Material(name=name)
+    # natural carbon: use C0 if the library has it (JEFF 3.2, ENDF/B-VII.1),
+    # otherwise split into C12/C13 (ENDF/B-VIII.0)
+    split_c = (not CARBON_NATURAL) and not _lib_has('C0')
     for nuc, ad in atoms.items():
-        if nuc == 'C0' and not CARBON_NATURAL:
+        if nuc == 'C0' and split_c:
             m.add_nuclide('C12', ad * _C12_FRAC, 'ao')
             m.add_nuclide('C13', ad * _C13_FRAC, 'ao')
         else:
             m.add_nuclide(nuc, ad, 'ao')
     if sab:
-        m.add_s_alpha_beta(sab)
+        m.add_s_alpha_beta(_sab_name(sab))
     m.set_density('sum')
     return m
 
