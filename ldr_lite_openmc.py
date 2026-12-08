@@ -589,8 +589,8 @@ def build_core_3d(rod_insertions=None):
 # Reference values supplied by the user; SOURCE UNVERIFIED here (could not be
 # independently confirmed against the PHYSOR paper / results zip in this session).
 # Use them as targets only after running build_core_3d() on your own machine.
-# Expected bias vs these: spacer grids omitted (~+100..300 pcm), and library
-# choice (VTT used JEFF-3.2). Judge agreement with a few-hundred-pcm tolerance.
+# Observed ARO offset vs these: ~+1000 pcm (ENDF/B-VIII.0) and ~+1100 pcm (JEFF-3.2),
+# with spacer grids included. Cause unresolved; reference source unverified.
 REFERENCE_300K = dict(
     keff_aro=1.08117,
     # group rod worths (pcm). Where two values were given, both are kept; the
