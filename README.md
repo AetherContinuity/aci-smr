@@ -48,6 +48,7 @@ Judge agreement with a tolerance of a few hundred pcm, not an exact match.
 ## Known simplifications
 
 - Spacer grids (Table 3, Figs 16-19) are modeled in the 3D core: per-pin egg-crates and the assembly sleeve. Not in the 2D models.
+- ARO has every control rod cluster parked with its Inconel bottom at the top of the active fuel (R4 2.3.2.4), so absorber sits above the core
 - Control rod radial structure simplified (He gaps of Figs 13-15 omitted)
 - Reflector: SS304 cylinder to 91 cm with the assembly positions cut out, as in Fig 3
 - Vacuum boundaries top, bottom and radially
