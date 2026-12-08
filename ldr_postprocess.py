@@ -47,6 +47,8 @@ def main():
     ap.add_argument('--aro', type=float, default=None,
                     help='ARO keff, to compute rod worth from this rodded run')
     ap.add_argument('--group', default=None, help='CR group name for worth comparison')
+    ap.add_argument('--critical', action='store_true',
+                    help='critically rodded state (Table 6): report reactivity vs k=1')
     args = ap.parse_args()
 
     sp_file = args.file or newest_statepoint()
@@ -58,7 +60,11 @@ def main():
     print(f'\nkeff = {kn:.5f} +/- {ks:.5f}')
 
     ref = REFERENCE_300K['keff_aro']
-    if args.aro is None:
+    if args.critical:
+        rho = (kn - 1.0) / kn * 1e5
+        print(f'critically rodded state: reactivity vs k=1 = {rho:+.0f} pcm '
+              '(spec Table 6 state should be near critical; no reference keff given)')
+    elif args.aro is None:
         # treat this as the ARO run: compare to reference keff
         diff_pcm = (kn - ref) / (kn * ref) * 1e5
         print(f'reference ARO keff = {ref:.5f}  (UNVERIFIED source)')

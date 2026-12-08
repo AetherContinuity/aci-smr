@@ -547,6 +547,28 @@ def add_task3_tallies(model):
     return model
 
 
+def parse_rods(spec):
+    """'R6' -> {'R6': 1.0}; 'R2=0.7,R3=1,R5=0.98' -> dict of insertion fractions."""
+    if not spec:
+        return None
+    out = {}
+    for tok in spec.split(','):
+        name, _, val = tok.strip().partition('=')
+        if name not in CR_GROUP_MAP_NAMES:
+            raise SystemExit(f'unknown control rod group {name!r}')
+        f = float(val) if val else 1.0
+        if not 0.0 <= f <= 1.0:
+            raise SystemExit(f'insertion fraction out of range for {name}: {f}')
+        out[name] = f
+    return out
+
+
+CR_GROUP_MAP_NAMES = {g for row in CR_GROUP_MAP for g in row if g}
+
+# Task 3 critically rodded cold state, Table 6 (fractions of full insertion)
+CRITICAL_ROD_STATE = 'R2=0.7,R3=1.0,R5=0.98,R6=0.98'
+
+
 def build_core_3d(rod_insertions=None):
     """Full 37-assembly initial core in 3D (Task 3).
     rod_insertions: dict {group_name: fraction}. Every assembly carries a control
@@ -642,7 +664,7 @@ if __name__ == '__main__':
     elif args.model == 'core':
         model = build_core()
     else:
-        insertions = {args.rod: 1.0} if args.rod else None
+        insertions = parse_rods(args.rod)
         model = build_core_3d(insertions)
 
     if args.particles: model.settings.particles = args.particles
