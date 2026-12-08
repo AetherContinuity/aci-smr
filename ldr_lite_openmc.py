@@ -186,6 +186,16 @@ def assembly_universe(type_id, m):
 # ======================================================================
 # 3. MODELS
 # ======================================================================
+
+def _fissionable_source(space):
+    """Source restricted to fissionable material; works on OpenMC 0.14.0
+    (only_fissionable) and on newer versions (constraints)."""
+    try:
+        return openmc.IndependentSource(space=space, constraints={'fissionable': True})
+    except TypeError:
+        return openmc.IndependentSource(space=space, only_fissionable=True)
+
+
 def _settings(particles=20000, batches=150, inactive=30):
     s = openmc.Settings()
     s.particles = particles
@@ -210,9 +220,7 @@ def build_assembly(type_id=1):
     box = openmc.model.RectangularPrism(17 * PITCH, 17 * PITCH, boundary_type='reflective')
     geom = openmc.Geometry([openmc.Cell(fill=asm, region=-box)])
     s = _settings()
-    s.source = openmc.IndependentSource(
-        space=openmc.stats.Box((-8 * PITCH, -8 * PITCH, -1), (8 * PITCH, 8 * PITCH, 1)),
-        constraints={'fissionable': True})
+    s.source = _fissionable_source(openmc.stats.Box((-8 * PITCH, -8 * PITCH, -1), (8 * PITCH, 8 * PITCH, 1)))
     return openmc.Model(geom, materials_collection(m), s)
 
 
@@ -243,9 +251,7 @@ def build_core():
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=200, inactive=50)
-    s.source = openmc.IndependentSource(
-        space=openmc.stats.Box((-60, -60, 0), (60, 60, 100)),
-        constraints={'fissionable': True})
+    s.source = _fissionable_source(openmc.stats.Box((-60, -60, 0), (60, 60, 100)))
     return openmc.Model(geom, materials_collection(m), s)
 
 
@@ -455,10 +461,8 @@ def build_core_3d(rod_insertions=None):
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=250, inactive=60)
-    s.source = openmc.IndependentSource(
-        space=openmc.stats.Box((-60, -60, ACTIVE_BOTTOM),
-                               (60, 60, ACTIVE_BOTTOM + ACTIVE_HEIGHT)),
-        constraints={'fissionable': True})
+    s.source = _fissionable_source(openmc.stats.Box((-60, -60, ACTIVE_BOTTOM),
+                               (60, 60, ACTIVE_BOTTOM + ACTIVE_HEIGHT)))
     model = openmc.Model(geom, materials_collection(m), s)
     add_task3_tallies(model)
     return model
