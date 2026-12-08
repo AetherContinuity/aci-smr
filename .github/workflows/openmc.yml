@@ -17,6 +17,11 @@ on:
       aro_keff:
         description: "ARO keff for rod worth (only with rod_group; empty = skip)"
         default: ""
+      library:
+        description: "Cross-section library"
+        type: choice
+        default: endfb80
+        options: [endfb80, jeff32]
       particles:
         description: "Particles per batch"
         default: "2000"
@@ -47,25 +52,39 @@ jobs:
             channels:
               - conda-forge
 
-      - name: Cache ENDF/B-VIII.0 HDF5 library
+      - name: Cache cross-section library
         id: xs-cache
         uses: actions/cache@v4
         with:
-          path: ~/endfb-viii.0-hdf5
-          key: endfb-viii.0-hdf5-v1
+          path: ~/xslib
+          key: xslib-${{ inputs.library }}-v1
 
-      - name: Download ENDF/B-VIII.0 HDF5 library
+      - name: Download cross-section library
         if: steps.xs-cache.outputs.cache-hit != 'true'
         run: |
-          wget -q -O endfb.tar.xz "https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz"
-          tar -xJf endfb.tar.xz -C ~
-          rm endfb.tar.xz
-          ls ~/endfb-viii.0-hdf5 | head
+          if [ "${{ inputs.library }}" = "jeff32" ]; then
+            URL="https://anl.box.com/shared/static/pb94oxriiipezysu7w4r2qdoufc2epxv.xz"
+          else
+            URL="https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz"
+          fi
+          mkdir -p ~/xslib
+          wget -q -O xs.tar.xz "$URL"
+          tar -xJf xs.tar.xz -C ~/xslib
+          rm xs.tar.xz
+
+      - name: Locate library and list key nuclides
+        id: xs
+        run: |
+          XML=$(find ~/xslib -name cross_sections.xml | head -1)
+          echo "xml=$XML" >> "$GITHUB_OUTPUT"
+          echo "$XML"
+          grep -o 'materials="[^"]*"' "$XML" | grep -E 'materials="(C0|C12|C13|O17|U235|Gd157|c_H_in_H2O[^"]*)"' | sort -u | head -20
+          grep -o 'name="c_H_in_H2O[^"]*"\|materials="c_H_in_H2O[^"]*"' "$XML" | sort -u | head
 
       - name: Run model
         shell: micromamba-shell {0}
         env:
-          OPENMC_CROSS_SECTIONS: /home/runner/endfb-viii.0-hdf5/cross_sections.xml
+          OPENMC_CROSS_SECTIONS: ${{ steps.xs.outputs.xml }}
           OMP_NUM_THREADS: 4
         run: |
           set -eo pipefail
@@ -86,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ldr-lite-${{ inputs.model }}-${{ github.run_number }}
+          name: ldr-lite-${{ inputs.model }}-${{ inputs.library }}-${{ github.run_number }}
           path: |
             work/*.png
             work/statepoint.*.h5
