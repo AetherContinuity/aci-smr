@@ -41,6 +41,7 @@ jobs:
             python=3.12
             openmc=*=nompi*
             numpy
+            "scipy<1.14"
             matplotlib
           condarc: |
             channels:
