@@ -378,9 +378,11 @@ def axial_fuel_pin(fuel_mat, m, name='fpin'):
 def axial_tube(m, insertion=None, section='regulating', name='tube'):
     """Guide/instrumentation tube over the whole height (with spacer-grid
     egg-crates around it).
-    insertion=None -> empty (coolant) tube (ARO / instrument tube).
-    insertion in (0,1] -> control rod inserted that fraction; section selects
-    the absorber heights (regulating or safety)."""
+    insertion=None -> empty (coolant) tube (instrument tube only).
+    insertion in [0,1] -> control rod inserted that fraction; 0.0 = fully
+    extracted, with the Inconel bottom at the top of the active fuel
+    (R4 2.3.2.4), 1.0 = fully inserted. section selects the absorber heights
+    (regulating or safety)."""
     A = AXIAL
     r_in = openmc.ZCylinder(r=R_GT_IN)
     r_out = openmc.ZCylinder(r=R_GT_OUT)
@@ -393,7 +395,7 @@ def axial_tube(m, insertion=None, section='regulating', name='tube'):
     # coolant outside the tube wall, split at the spacer grids
     cells += _zone_cells([], +r_out, A['support_bottom'], A['top'], m, zp, holes)
 
-    if not insertion:
+    if insertion is None:
         cells.append(openmc.Cell(fill=m['water'], region=-r_in & +zb & -zt))
         return openmc.Universe(name=name, cells=cells)
 
@@ -428,7 +430,7 @@ def axial_assembly_universe(type_id, m, rod_insertion=None):
           if spec['gd_variant'] else None)
     instr = axial_tube(m, insertion=None, name=f'A{type_id}_instr')
     # guide tubes: coolant if ARO, else control rod of the active section type
-    if rod_insertion:
+    if rod_insertion is not None:
         gt = axial_tube(m, insertion=rod_insertion,
                         section=axial_assembly_universe._section, name=f'A{type_id}_gt')
     else:
@@ -504,20 +506,20 @@ def add_task3_tallies(model):
 
 def build_core_3d(rod_insertions=None):
     """Full 37-assembly initial core in 3D (Task 3).
-    rod_insertions: dict {group_name: fraction} for inserted CR groups; ARO if None.
-    Example rod worth of R3: build_core_3d({'R3': 1.0}); ARO: build_core_3d()."""
+    rod_insertions: dict {group_name: fraction}. Every assembly carries a control
+    rod cluster; groups not listed are fully extracted (fraction 0.0), i.e. parked
+    with the Inconel bottom at the top of the active fuel (R4 2.3.2.4). ARO is
+    therefore build_core_3d(); rod worth of R3: build_core_3d({'R3': 1.0})."""
     rod_insertions = rod_insertions or {}
     m = build_materials()
 
     # Build one 3D assembly universe per (type, rod-state) needed.
     def asm_for(row, col, type_id):
         group = CR_GROUP_MAP[row][col]
-        frac = rod_insertions.get(group)
-        if frac:
-            axial_assembly_universe._section = ('regulating' if group in REGULATING_GROUPS
-                                                else 'safety')
-            return axial_assembly_universe(type_id, m, rod_insertion=frac)
-        return axial_assembly_universe(type_id, m, rod_insertion=None)
+        frac = rod_insertions.get(group, 0.0)
+        axial_assembly_universe._section = ('regulating' if group in REGULATING_GROUPS
+                                            else 'safety')
+        return axial_assembly_universe(type_id, m, rod_insertion=frac)
 
     n = len(CORE_LOADING_FIG4)
     refl = openmc.Universe(cells=[openmc.Cell(fill=m['ss'])])
