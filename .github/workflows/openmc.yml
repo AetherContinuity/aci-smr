@@ -12,7 +12,7 @@ on:
         description: "Assembly type 1-6 (model=assembly only)"
         default: "5"
       rod_group:
-        description: "CR group fully inserted, e.g. R6 (model=core3d only; empty = ARO)"
+        description: "Rods (core3d): R6 | R2=0.7,R3=1,R5=0.98,R6=0.98 (Table 6 critical state); empty = ARO"
         default: ""
       aro_keff:
         description: "ARO keff for rod worth (only with rod_group; empty = skip)"
@@ -96,7 +96,8 @@ jobs:
           python ldr_lite_openmc.py $ARGS --run
           if [ "${{ inputs.model }}" = "core3d" ]; then
             POST=""
-            if [ -n "${{ inputs.rod_group }}" ] && [ -n "${{ inputs.aro_keff }}" ]; then
+            case "${{ inputs.rod_group }}" in *=*) POST="--critical" ;; esac
+            if [ -n "${{ inputs.rod_group }}" ] && [ -n "${{ inputs.aro_keff }}" ] && [ -z "$POST" ]; then
               POST="--aro ${{ inputs.aro_keff }} --group ${{ inputs.rod_group }}"
             fi
             python ldr_postprocess.py $POST
