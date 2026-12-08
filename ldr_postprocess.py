@@ -71,15 +71,15 @@ def main():
         print(f'difference         = {diff_pcm:+.0f} pcm')
         print('note: with spacer grids and ENDF/B-VIII.0 the offset was ~+1000 pcm; '
               'JEFF-3.2 gave ~+1100 pcm, so the library does not explain it. '
-              'Reference value source is unverified.')
+              'Reference 1.08117 is a VTT Ants (nodal) tutorial value, not the MC reference.')
     else:
         worth = rod_worth_pcm(args.aro, kn)
         print(f'ARO keff (given)   = {args.aro:.5f}')
         print(f'rod worth          = {worth:.0f} pcm')
         if args.group and args.group in REFERENCE_300K['rod_worth_pcm']:
             vals = REFERENCE_300K['rod_worth_pcm'][args.group]
-            print(f'reference {args.group} worth = {vals} pcm (1st col = Serpent/MC; '
-                  'compare to that)')
+            print(f'reference {args.group} worth = {vals} pcm (VTT Ants nodal, '
+                  'tutorial slides 2024; not the MC benchmark reference)')
             print(f'difference vs 1st   = {worth - vals[0]:+.0f} pcm')
 
     # ----- tallies -----

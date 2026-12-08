@@ -28,22 +28,26 @@ The defaults (2000 particles, 40 batches) are a smoke test, not a result. Use at
 
 Cross sections: ENDF/B-VIII.0 HDF5 from openmc.org (cached). VTT used JEFF-3.2, so expect a small library offset.
 
-## Reference values (UNVERIFIED source)
+## Reference values
 
-Supplied by the project owner, not confirmed against the PHYSOR-2024 paper (Tuominen and Valtavirta, DOI 10.13182/PHYSOR24-43665) or the VTT results package. Cold ARO keff 1.08117. Group worths in pcm (second value, where given, is probably the Ants nodal result; compare to the first):
+Source (found 2024-12 session): VTT slides "SMR modelling with Kraken" (21/04/2024, PHYSOR 2024 workshop), Task 3 demo, "all-rods-out (300 K)". Values are from **Ants (nodal diffusion with Serpent group constants)**, a tutorial demonstration, not the Serpent Monte Carlo benchmark reference. The MC reference is in the PHYSOR 2024 paper (Tuominen and Valtavirta, DOI 10.13182/PHYSOR24-43665, paywalled) or the benchmark results package (not available). Whether the demo state matches R4 geometry exactly is not confirmed.
+
+Cold ARO keff 1.08117. Group worths (pcm), Ants:
 
 | Group | pcm |
 |---|---|
 | R2 | 2175.8 |
-| R3 | 2165.7 / 2454 |
-| R5 | 2445.1 / 2538 |
-| R6 | 3217.2 / 4301 |
+| R3 | 2165.7 |
+| R5 | 2445.1 |
+| R6 | 3217.2 |
 | S1 | 858.6 |
-| S4 | 1339.9 / 1677 |
-| S7 | 1632.9 / 2370 |
-| S8 | 1205.4 / 1647 |
+| S4 | 1339.9 |
+| S7 | 1632.9 |
+| S8 | 1205.4 |
 
-Judge agreement with a tolerance of a few hundred pcm, not an exact match.
+The earlier second values (R3 2454, R5 2538, R6 4301, S4 1677, S7 2370, S8 1647; S1 919, R2 2142) belong to a different state in the same slides (04_fuel_cycle, 480 EFPD, 42.7 MW, with xenon) and are not comparable to the cold fresh core.
+
+Results of this model (OpenMC): ARO keff 1.09306 (ENDF/B-VIII.0) / 1.09430 (JEFF-3.2), i.e. about +1000 / +1100 pcm vs Ants; Table 6 critically rodded state keff 0.99876 (-124 pcm vs 1). Not a validation: an independent MC reference is needed.
 
 ## Known simplifications
 
