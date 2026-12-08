@@ -39,7 +39,7 @@ jobs:
           environment-name: omc
           create-args: >-
             python=3.12
-            openmc
+            openmc=*=nompi*
             numpy
             matplotlib
           condarc: |
@@ -67,6 +67,7 @@ jobs:
           OPENMC_CROSS_SECTIONS: /home/runner/endfb-viii.0-hdf5/cross_sections.xml
           OMP_NUM_THREADS: 4
         run: |
+          set -eo pipefail
           mkdir -p work && cd work
           cp ../ldr_lite_*.py ../ldr_postprocess.py .
           ARGS="--model ${{ inputs.model }} --particles ${{ inputs.particles }} --batches ${{ inputs.batches }} --inactive ${{ inputs.inactive }}"
