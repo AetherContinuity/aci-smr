@@ -176,7 +176,7 @@ AXIAL = dict(
 )
 ACTIVE_BOTTOM = 11.748
 ACTIVE_HEIGHT = 100.0
-# Spacer grid spans (cm), Table 3 (modeled as omitted in v1; listed for reference)
+# Spacer grid spans (cm), Table 3 (modeled in the 3D core)
 SPACER_GRIDS = [(11.748, 17.463), (61.748, 67.463), (111.748, 115.106)]
 
 # Axial power-evaluation mesh, Appendix I p.43 (19 edges -> 18 cells over the

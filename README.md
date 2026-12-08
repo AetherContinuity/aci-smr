@@ -47,7 +47,7 @@ Judge agreement with a tolerance of a few hundred pcm, not an exact match.
 
 ## Known simplifications
 
-- Spacer grids omitted (probably the largest error, roughly +100 to +300 pcm)
+- Spacer grids (Table 3, Figs 16-19) are modeled in the 3D core: per-pin egg-crates and the assembly sleeve. Not in the 2D models.
 - Control rod radial structure simplified (He gaps of Figs 13-15 omitted)
-- Reflector as an SS304 cylinder (real boundary is stepped)
+- Reflector: SS304 cylinder to 91 cm with the assembly positions cut out, as in Fig 3
 - Vacuum boundaries top, bottom and radially
