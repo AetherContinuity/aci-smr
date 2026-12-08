@@ -187,13 +187,16 @@ def assembly_universe(type_id, m):
 # 3. MODELS
 # ======================================================================
 
-def _fissionable_source(space):
-    """Source restricted to fissionable material; works on OpenMC 0.14.0
-    (only_fissionable) and on newer versions (constraints)."""
+def _fissionable_source(lower_left, upper_right):
+    """Uniform box source restricted to fissionable material.
+    OpenMC 0.14.0: Box(..., only_fissionable=True). Newer versions:
+    IndependentSource(constraints={'fissionable': True})."""
     try:
-        return openmc.IndependentSource(space=space, constraints={'fissionable': True})
+        box = openmc.stats.Box(lower_left, upper_right, only_fissionable=True)
+        return openmc.IndependentSource(space=box)
     except TypeError:
-        return openmc.IndependentSource(space=space, only_fissionable=True)
+        box = openmc.stats.Box(lower_left, upper_right)
+        return openmc.IndependentSource(space=box, constraints={'fissionable': True})
 
 
 def _settings(particles=20000, batches=150, inactive=30):
@@ -220,7 +223,7 @@ def build_assembly(type_id=1):
     box = openmc.model.RectangularPrism(17 * PITCH, 17 * PITCH, boundary_type='reflective')
     geom = openmc.Geometry([openmc.Cell(fill=asm, region=-box)])
     s = _settings()
-    s.source = _fissionable_source(openmc.stats.Box((-8 * PITCH, -8 * PITCH, -1), (8 * PITCH, 8 * PITCH, 1)))
+    s.source = _fissionable_source((-8 * PITCH, -8 * PITCH, -1), (8 * PITCH, 8 * PITCH, 1))
     return openmc.Model(geom, materials_collection(m), s)
 
 
@@ -251,7 +254,7 @@ def build_core():
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=200, inactive=50)
-    s.source = _fissionable_source(openmc.stats.Box((-60, -60, 0), (60, 60, 100)))
+    s.source = _fissionable_source((-60, -60, 0), (60, 60, 100))
     return openmc.Model(geom, materials_collection(m), s)
 
 
@@ -461,8 +464,7 @@ def build_core_3d(rod_insertions=None):
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=250, inactive=60)
-    s.source = _fissionable_source(openmc.stats.Box((-60, -60, ACTIVE_BOTTOM),
-                               (60, 60, ACTIVE_BOTTOM + ACTIVE_HEIGHT)))
+    s.source = _fissionable_source((-60, -60, ACTIVE_BOTTOM), (60, 60, ACTIVE_BOTTOM + ACTIVE_HEIGHT))
     model = openmc.Model(geom, materials_collection(m), s)
     add_task3_tallies(model)
     return model
