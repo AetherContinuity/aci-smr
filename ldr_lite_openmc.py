@@ -31,7 +31,7 @@ from ldr_lite_lattice import (
     ASSEMBLY_TYPES, CORE_LOADING_FIG4, ASSEMBLY_PITCH,
     REFLECTOR_OUTER, MODEL_OUTER,
     CR_GROUP_MAP, REGULATING_GROUPS, CR_SECTIONS,
-    AXIAL, ACTIVE_BOTTOM, ACTIVE_HEIGHT, AXIAL_MESH_EDGES,
+    AXIAL, ACTIVE_BOTTOM, ACTIVE_HEIGHT, AXIAL_MESH_EDGES, SPACER_GRIDS,
 )
 
 
@@ -266,62 +266,114 @@ R_PLENUM_SPRING = 0.06459  # plenum steel spring radius (Fig 11)
 R_B4C = 0.43310         # B4C pellet radius (Fig 15)
 
 # SIMPLIFICATIONS in this 3D model (flagged honestly):
-#  - Spacer grids OMITTED (small reactivity effect; egg-crate modeling deferred).
 #  - Control rod radial structure simplified: absorber fills the guide-tube bore
 #    (B4C r<0.4331 + steel filler to the tube; Inconel solid to the tube), omitting
 #    the thin He gaps of Figs 13-15.
-#  - Nozzle/support-plate regions use steel pins (Fig 8) in coolant.
+#  - Nozzle/support-plate regions use steel pins (Fig 8) in coolant (as in the spec).
+# Spacer grids (Table 3, Figs 16-19) ARE modeled: per-pin egg-crates + assembly sleeve.
+
+# Spacer grids (R4 sec 2.3.1.5). SPACER_GRIDS gives (z_bottom, z_top); the first
+# two are Zircaloy, the top one Inconel egg-crate with a stainless-steel sleeve.
+GRID_KIND = ['zr', 'zr', 'inconel']
+R_GRID_HOLE = {'zr': 0.61049, 'inconel': 0.61015}   # coolant circle in the egg-crate (Figs 16, 17)
+R_SLEEVE_IN, R_SLEEVE_OUT = 10.70864, 10.74798      # sleeve half-widths (Fig 18)
 
 
-def _zplanes(zs):
-    return [openmc.ZPlane(z0=z) for z in zs]
+def _grid_material(kind, m):
+    return m['clad'] if kind == 'zr' else m['inconel']
+
+
+def _sleeve_material(kind, m):
+    return m['clad'] if kind == 'zr' else m['ss']
+
+
+def _z_subbands(zlo, zhi):
+    """Split [zlo, zhi] at spacer-grid boundaries. Returns [(lo, hi, grid_index|None)]."""
+    cuts = {zlo, zhi}
+    for (g0, g1) in SPACER_GRIDS:
+        for z in (g0, g1):
+            if zlo < z < zhi:
+                cuts.add(z)
+    zs = sorted(cuts)
+    out = []
+    for lo, hi in zip(zs, zs[1:]):
+        mid = 0.5 * (lo + hi)
+        gi = next((i for i, (g0, g1) in enumerate(SPACER_GRIDS) if g0 <= mid <= g1), None)
+        out.append((lo, hi, gi))
+    return out
+
+
+def _zone_cells(inner_layers, outer_region, zlo, zhi, m, zp, holes):
+    """Cells for one axial zone. inner_layers: [(material, radial_region)];
+    outer_region: radial region of the surrounding coolant (None = whole cell).
+    In a spacer-grid sub-band the coolant is limited to the egg-crate hole and
+    the rest of the pin cell (to the lattice cell boundary) is grid material."""
+    cells = []
+    for lo, hi, gi in _z_subbands(zlo, zhi):
+        band = +zp(lo) & -zp(hi)
+        for mat, reg in inner_layers:
+            cells.append(openmc.Cell(fill=mat, region=reg & band))
+        if gi is None:
+            reg = band if outer_region is None else outer_region & band
+            cells.append(openmc.Cell(fill=m['water'], region=reg))
+        else:
+            hole = holes[GRID_KIND[gi]]
+            wreg = -hole if outer_region is None else outer_region & -hole
+            cells.append(openmc.Cell(fill=m['water'], region=wreg & band))
+            cells.append(openmc.Cell(fill=_grid_material(GRID_KIND[gi], m), region=+hole & band))
+    return cells
+
+
+def _plane_factory():
+    cache = {}
+    def zp(z):
+        key = round(z, 6)
+        if key not in cache:
+            cache[key] = openmc.ZPlane(z0=z)
+        return cache[key]
+    return zp
+
+
+def _holes():
+    return {k: openmc.ZCylinder(r=v) for k, v in R_GRID_HOLE.items()}
 
 
 def axial_fuel_pin(fuel_mat, m, name='fpin'):
-    """Fuel pin spanning the whole model height with z-zoned composition."""
+    """Fuel pin spanning the whole model height with z-zoned composition,
+    including spacer-grid egg-crates."""
     A = AXIAL
     rf, rg, rc = openmc.ZCylinder(r=R_FUEL), openmc.ZCylinder(r=R_GAP), openmc.ZCylinder(r=R_CLAD)
     rsp = openmc.ZCylinder(r=R_STEEL_PIN)
     rspring = openmc.ZCylinder(r=R_PLENUM_SPRING)
-    z = _zplanes([A['support_bottom'], A['lnozzle_top'], A['plug_bot_top'],
-                  A['active_top'], A['plenum_top'], A['plug_top_top'],
-                  A['unozzle_bottom'], A['top']])
-    zb = openmc.ZPlane(z0=A['support_bottom'])
-    zt = openmc.ZPlane(z0=A['top'])
+    zp = _plane_factory()
+    holes = _holes()
     cells = []
-    def band(zlo, zhi):
-        return +zlo & -zhi
-    # zones
-    z0, z1, z2, z3, z4, z5, z6, z7 = z  # planes at the 8 elevations above
+
+    def zone(zlo, zhi, layers, outer):
+        cells.extend(_zone_cells(layers, outer, zlo, zhi, m, zp, holes))
+
     # support plate + lower nozzle: steel pin in coolant  [-5 .. 10]
-    cells += [openmc.Cell(fill=m['ss'],    region=-rsp & band(z0, z1)),
-              openmc.Cell(fill=m['water'], region=+rsp & band(z0, z1))]
+    zone(A['support_bottom'], A['lnozzle_top'], [(m['ss'], -rsp)], +rsp)
     # bottom Zr-4 plug (solid Zr to clad OD)  [10 .. 11.748]
-    cells += [openmc.Cell(fill=m['clad'],  region=-rc & band(z1, z2)),
-              openmc.Cell(fill=m['water'], region=+rc & band(z1, z2))]
+    zone(A['lnozzle_top'], A['plug_bot_top'], [(m['clad'], -rc)], +rc)
     # active fuel  [11.748 .. 111.748]
-    cells += [openmc.Cell(fill=fuel_mat,   region=-rf & band(z2, z3)),
-              openmc.Cell(fill=m['gap'],   region=+rf & -rg & band(z2, z3)),
-              openmc.Cell(fill=m['clad'],  region=+rg & -rc & band(z2, z3)),
-              openmc.Cell(fill=m['water'], region=+rc & band(z2, z3))]
+    zone(A['plug_bot_top'], A['active_top'],
+         [(fuel_mat, -rf), (m['gap'], +rf & -rg), (m['clad'], +rg & -rc)], +rc)
     # plenum (steel spring + He inside clad)  [111.748 .. 115.755]
-    cells += [openmc.Cell(fill=m['ss'],    region=-rspring & band(z3, z4)),
-              openmc.Cell(fill=m['gap'],   region=+rspring & -rg & band(z3, z4)),
-              openmc.Cell(fill=m['clad'],  region=+rg & -rc & band(z3, z4)),
-              openmc.Cell(fill=m['water'], region=+rc & band(z3, z4))]
+    zone(A['active_top'], A['plenum_top'],
+         [(m['ss'], -rspring), (m['gap'], +rspring & -rg), (m['clad'], +rg & -rc)], +rc)
     # top Zr-4 plug  [115.755 .. 118.295]
-    cells += [openmc.Cell(fill=m['clad'],  region=-rc & band(z4, z5)),
-              openmc.Cell(fill=m['water'], region=+rc & band(z4, z5))]
+    zone(A['plenum_top'], A['plug_top_top'], [(m['clad'], -rc)], +rc)
     # coolant gap  [118.295 .. 121.640]
-    cells += [openmc.Cell(fill=m['water'], region=band(z5, z6))]
+    zone(A['plug_top_top'], A['unozzle_bottom'], [], None)
     # top nozzle: steel pin in coolant  [121.640 .. 130.467]
-    cells += [openmc.Cell(fill=m['ss'],    region=-rsp & band(z6, z7)),
-              openmc.Cell(fill=m['water'], region=+rsp & band(z6, z7))]
+    zone(A['unozzle_bottom'], A['top'], [(m['ss'], -rsp)], +rsp)
     return openmc.Universe(name=name, cells=cells)
 
 
 def axial_tube(m, insertion=None, section='regulating', name='tube'):
-    """Guide/instrumentation tube over the whole height.
+    """Guide/instrumentation tube over the whole height (with spacer-grid
+    egg-crates around it).
     insertion=None -> empty (coolant) tube (ARO / instrument tube).
     insertion in (0,1] -> control rod inserted that fraction; section selects
     the absorber heights (regulating or safety)."""
@@ -329,10 +381,13 @@ def axial_tube(m, insertion=None, section='regulating', name='tube'):
     r_in = openmc.ZCylinder(r=R_GT_IN)
     r_out = openmc.ZCylinder(r=R_GT_OUT)
     r_b4c = openmc.ZCylinder(r=R_B4C)
-    zb = openmc.ZPlane(z0=A['support_bottom'])
-    zt = openmc.ZPlane(z0=A['top'])
-    cells = [openmc.Cell(fill=m['clad'],  region=+r_in & -r_out & +zb & -zt),
-             openmc.Cell(fill=m['water'], region=+r_out & +zb & -zt)]
+    zp = _plane_factory()
+    holes = _holes()
+    zb = zp(A['support_bottom'])
+    zt = zp(A['top'])
+    cells = [openmc.Cell(fill=m['clad'], region=+r_in & -r_out & +zb & -zt)]
+    # coolant outside the tube wall, split at the spacer grids
+    cells += _zone_cells([], +r_out, A['support_bottom'], A['top'], m, zp, holes)
 
     if not insertion:
         cells.append(openmc.Cell(fill=m['water'], region=-r_in & +zb & -zt))
@@ -359,7 +414,10 @@ def axial_tube(m, insertion=None, section='regulating', name='tube'):
 
 
 def axial_assembly_universe(type_id, m, rod_insertion=None):
-    """3D assembly. rod_insertion: None=ARO; else fraction (0,1] inserted."""
+    """3D assembly with spacer grids. rod_insertion: None=ARO; else fraction (0,1].
+    The 17x17 pin lattice sits inside |x|,|y| < 10.70864; the grid sleeve
+    occupies 10.70864..10.74798 (Zircaloy, steel for the top grid) and the rest
+    out to the 10.75182 half-pitch is coolant."""
     spec = ASSEMBLY_TYPES[type_id]
     fuel = axial_fuel_pin(m[f'fuel_{spec["enrichment"]}'], m, name=f'A{type_id}_f')
     gd = (axial_fuel_pin(m['fuel_gd'][spec['gd_variant']], m, name=f'A{type_id}_gd')
@@ -385,7 +443,20 @@ def axial_assembly_universe(type_id, m, rod_insertion=None):
     lat.pitch = (PITCH, PITCH)
     lat.universes = grid
     lat.outer = coolant
-    return openmc.Universe(cells=[openmc.Cell(fill=lat, name=f'asm3d_{type_id}')])
+
+    # assembly-level structure: pin lattice, grid sleeve, coolant around it
+    inner = openmc.model.RectangularPrism(2 * R_SLEEVE_IN, 2 * R_SLEEVE_IN)
+    outer = openmc.model.RectangularPrism(2 * R_SLEEVE_OUT, 2 * R_SLEEVE_OUT)
+    zp = _plane_factory()
+    cells = [openmc.Cell(fill=lat, region=-inner, name=f'asm3d_{type_id}'),
+             openmc.Cell(fill=m['water'], region=+outer)]
+    ring = +inner & -outer
+    zlo, zhi = AXIAL['support_bottom'] - 1.0, AXIAL['top'] + 1.0
+    for lo, hi, gi in _z_subbands(zlo, zhi):
+        band = +zp(lo) & -zp(hi)
+        fill = m['water'] if gi is None else _sleeve_material(GRID_KIND[gi], m)
+        cells.append(openmc.Cell(fill=fill, region=ring & band))
+    return openmc.Universe(cells=cells)
 axial_assembly_universe._section = 'regulating'
 
 
