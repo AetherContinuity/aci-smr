@@ -126,8 +126,13 @@ def main():
         t = sp.get_tally(name='axial_power')
         z = t.mean.ravel()
         if z.sum() > 0:
+            # The benchmark mesh is non-uniform (cells 1 and 10 are 5.715 cm,
+            # the rest 5.535625 cm), so normalize per unit height.
+            from ldr_lite_lattice import AXIAL_MESH_EDGES as _E
+            widths = np.diff(np.array(_E))
+            z = z / widths
             z_norm = z / z.mean()
-            print('\nAxial power (bottom -> top, normalized to mean):')
+            print('\nAxial power per unit height (bottom -> top, normalized to mean):')
             print('  ' + ' '.join(f'{v:.2f}' for v in z_norm))
             if plt:
                 from ldr_lite_lattice import AXIAL_MESH_EDGES
