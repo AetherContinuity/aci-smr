@@ -300,11 +300,12 @@ def build_core():
 R_STEEL_PIN = 0.30967   # nozzle/support-plate steel pin radius (Fig 8)
 R_PLENUM_SPRING = 0.06459  # plenum steel spring radius (Fig 11)
 R_B4C = 0.43310         # B4C pellet radius (Fig 15)
+R_B4C_GAP = 0.43688     # helium gap outer radius (Fig 15)
+R_ROD = 0.48387         # control rod outer radius (Figs 13-15); coolant annulus to R_GT_IN
 
 # SIMPLIFICATIONS in this 3D model (flagged honestly):
-#  - Control rod radial structure simplified: absorber fills the guide-tube bore
-#    (B4C r<0.4331 + steel filler to the tube; Inconel solid to the tube), omitting
-#    the thin He gaps of Figs 13-15.
+#  - Control rod radial structure follows Figs 13-15 (B4C 0.4331, He to 0.43688, steel
+#    to 0.48387, coolant annulus to 0.50419; Inconel and upper steel solid to 0.48387).
 #  - Nozzle/support-plate regions use steel pins (Fig 8) in coolant (as in the spec).
 # Spacer grids (Table 3, Figs 16-19) ARE modeled: per-pin egg-crates + assembly sleeve.
 
@@ -443,15 +444,21 @@ def axial_tube(m, insertion=None, section='regulating', name='tube'):
     p_inct = openmc.ZPlane(z0=z_inc_top)
     p_b4ct = openmc.ZPlane(z0=z_b4c_top)
     bore = -r_in
-    # below absorber: coolant
+    rod = openmc.ZCylinder(r=R_ROD)
+    r_gap = openmc.ZCylinder(r=R_B4C_GAP)
+    # whole bore is coolant outside the rod (annulus) and below the absorber
     cells.append(openmc.Cell(fill=m['water'], region=bore & +zb & -p_incb))
-    # Inconel-718 lower section (solid to bore)
-    cells.append(openmc.Cell(fill=m['inconel'], region=bore & +p_incb & -p_inct))
-    # B4C upper section: B4C pellet + steel filler to bore
+    # Inconel-718 lower section: solid to R_ROD, coolant annulus outside
+    cells.append(openmc.Cell(fill=m['inconel'], region=-rod & +p_incb & -p_inct))
+    cells.append(openmc.Cell(fill=m['water'], region=bore & +rod & +p_incb & -p_inct))
+    # B4C upper section: B4C, helium gap, steel clad, coolant annulus
     cells.append(openmc.Cell(fill=m['b4c'],  region=-r_b4c & +p_inct & -p_b4ct))
-    cells.append(openmc.Cell(fill=m['ss'],   region=+r_b4c & bore & +p_inct & -p_b4ct))
-    # steel above absorber, up to top
-    cells.append(openmc.Cell(fill=m['ss'],   region=bore & +p_b4ct & -zt))
+    cells.append(openmc.Cell(fill=m['gap'],  region=+r_b4c & -r_gap & +p_inct & -p_b4ct))
+    cells.append(openmc.Cell(fill=m['ss'],   region=+r_gap & -rod & +p_inct & -p_b4ct))
+    cells.append(openmc.Cell(fill=m['water'], region=bore & +rod & +p_inct & -p_b4ct))
+    # steel above absorber, up to top: solid to R_ROD, coolant annulus
+    cells.append(openmc.Cell(fill=m['ss'],   region=-rod & +p_b4ct & -zt))
+    cells.append(openmc.Cell(fill=m['water'], region=bore & +rod & +p_b4ct & -zt))
     return openmc.Universe(name=name, cells=cells)
 
 
