@@ -275,7 +275,7 @@ R_B4C = 0.43310         # B4C pellet radius (Fig 15)
 # Spacer grids (R4 sec 2.3.1.5). SPACER_GRIDS gives (z_bottom, z_top); the first
 # two are Zircaloy, the top one Inconel egg-crate with a stainless-steel sleeve.
 GRID_KIND = ['zr', 'zr', 'inconel']
-R_GRID_HOLE = {'zr': 0.61049, 'inconel': 0.61015}   # coolant circle in the egg-crate (Figs 16, 17)
+R_GRID_HOLE = {'zr': 0.61049, 'inconel': 0.61015}   # coolant square half-width in the egg-crate (Figs 16, 17)
 R_SLEEVE_IN, R_SLEEVE_OUT = 10.70864, 10.74798      # sleeve half-widths (Fig 18)
 
 
@@ -306,8 +306,9 @@ def _z_subbands(zlo, zhi):
 def _zone_cells(inner_layers, outer_region, zlo, zhi, m, zp, holes):
     """Cells for one axial zone. inner_layers: [(material, radial_region)];
     outer_region: radial region of the surrounding coolant (None = whole cell).
-    In a spacer-grid sub-band the coolant is limited to the egg-crate hole and
-    the rest of the pin cell (to the lattice cell boundary) is grid material."""
+    In a spacer-grid sub-band the coolant is limited to the egg-crate square and
+    the rest of the pin cell (to the lattice cell boundary) is grid material
+    (a thin square strap)."""
     cells = []
     for lo, hi, gi in _z_subbands(zlo, zhi):
         band = +zp(lo) & -zp(hi)
@@ -335,7 +336,10 @@ def _plane_factory():
 
 
 def _holes():
-    return {k: openmc.ZCylinder(r=v) for k, v in R_GRID_HOLE.items()}
+    # The egg-crate is a thin SQUARE strap (Figs 16, 17): coolant inside a square
+    # of half-width R_GRID_HOLE, grid material from there to the cell boundary
+    # (half-pitch 0.62992). The circle drawn in the figures is the pin outline.
+    return {k: openmc.model.RectangularPrism(2 * v, 2 * v) for k, v in R_GRID_HOLE.items()}
 
 
 def axial_fuel_pin(fuel_mat, m, name='fpin'):
