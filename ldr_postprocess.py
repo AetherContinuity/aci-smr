@@ -63,8 +63,9 @@ def main():
         diff_pcm = (kn - ref) / (kn * ref) * 1e5
         print(f'reference ARO keff = {ref:.5f}  (UNVERIFIED source)')
         print(f'difference         = {diff_pcm:+.0f} pcm')
-        print('expected bias: spacer grids omitted (~+100..300 pcm) + library '
-              '(VTT used JEFF-3.2). A few-hundred-pcm offset is normal, not a bug.')
+        print('note: with spacer grids and ENDF/B-VIII.0 the offset was ~+1000 pcm; '
+              'JEFF-3.2 gave ~+1100 pcm, so the library does not explain it. '
+              'Reference value source is unverified.')
     else:
         worth = rod_worth_pcm(args.aro, kn)
         print(f'ARO keff (given)   = {args.aro:.5f}')
