@@ -586,20 +586,22 @@ def build_core_3d(rod_insertions=None):
 # ======================================================================
 # 3c. VALIDATION TARGETS (cold 300 K, Task 3)
 # ======================================================================
-# Reference values supplied by the user; SOURCE UNVERIFIED here (could not be
-# independently confirmed against the PHYSOR paper / results zip in this session).
-# Use them as targets only after running build_core_3d() on your own machine.
-# Observed ARO offset vs these: ~+1000 pcm (ENDF/B-VIII.0) and ~+1100 pcm (JEFF-3.2),
-# with spacer grids included. Cause unresolved; reference source unverified.
+# Reference values: VTT Ants (nodal diffusion, Serpent group constants) results shown
+# in the slides "SMR modelling with Kraken" (VTT, 21/04/2024, PHYSOR 2024 workshop),
+# Task 3 demo, "all-rods-out (300 K)": initial keff 1.08117 and group worths.
+# These are a tutorial demonstration of the Kraken/Ants chain, NOT the Serpent
+# Monte Carlo benchmark reference (that is in the PHYSOR 2024 paper / results
+# package, not available here). Expect nodal-vs-MC differences; a state detail
+# (xenon, geometry revision R2/R3 vs R4) of the demo is not confirmed.
+# The second worth values once kept here (2454, 2538, 4301, 2370, 1677, 1647) belong
+# to a different state (04_fuel_cycle, 480 EFPD, 42.7 MW, Xe-135 present, keff 1.0)
+# and are not comparable to the cold fresh core; removed.
+# Observed ARO offset: ~+1000 pcm (ENDF/B-VIII.0), ~+1100 pcm (JEFF-3.2).
 REFERENCE_300K = dict(
     keff_aro=1.08117,
-    # group rod worths (pcm). Where two values were given, both are kept; the
-    # meaning of the second column is unconfirmed (Serpent vs Ants? bank worth?).
     rod_worth_pcm={
-        'R2': (2175.8,),  'R3': (2165.7, 2454.0),
-        'R5': (2445.1, 2538.0), 'R6': (3217.2, 4301.0),
-        'S1': (858.6,),   'S4': (1339.9, 1677.0),
-        'S7': (1632.9, 2370.0), 'S8': (1205.4, 1647.0),
+        'R2': (2175.8,), 'R3': (2165.7,), 'R5': (2445.1,), 'R6': (3217.2,),
+        'S1': (858.6,), 'S4': (1339.9,), 'S7': (1632.9,), 'S8': (1205.4,),
     },
 )
 
