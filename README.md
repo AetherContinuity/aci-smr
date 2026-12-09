@@ -47,7 +47,31 @@ Cold ARO keff 1.08117. Group worths (pcm), Ants:
 
 The earlier second values (R3 2454, R5 2538, R6 4301, S4 1677, S7 2370, S8 1647; S1 919, R2 2142) belong to a different state in the same slides (04_fuel_cycle, 480 EFPD, 42.7 MW, with xenon) and are not comparable to the cold fresh core.
 
-Results of this model (OpenMC): ARO keff 1.09306 (ENDF/B-VIII.0) / 1.09430 (JEFF-3.2), i.e. about +1000 / +1100 pcm vs Ants; Table 6 critically rodded state keff 0.99876 (-124 pcm vs 1). Not a validation: an independent MC reference is needed.
+## Results of this model (OpenMC, 50000 x 300 batches, 50 inactive)
+
+Current geometry: spacer grids, parked rods, control rod radial structure per R4 Figs 13-15 (rod radius 0.48387, coolant annulus, He gap in B4C section).
+
+| Quantity | OpenMC | Comparison |
+|---|---|---|
+| ARO keff, ENDF/B-VIII.0 | 1.09368 +/- 0.00026 | Ants 1.08117: +1058 pcm |
+| Table 6 critically rodded state keff | 1.00228 +/- 0.00025 | k = 1: +227 pcm |
+
+Group worths (ENDF/B-VIII.0), pcm. Statistical uncertainty about +/-32 pcm each (ARO and rodded run combined):
+
+| Group | OpenMC | Ants | Difference |
+|---|---|---|---|
+| R2 | 2136 | 2175.8 | -40 (-1.8 %) |
+| R3 | 2081 | 2165.7 | -84 (-3.9 %) |
+| R5 | 2425 | 2445.1 | -20 (-0.8 %) |
+| R6 | 3104 | 3217.2 | -113 (-3.5 %) |
+| S1 | 845 | 858.6 | -13 (-1.5 %) |
+| S4 | 1286 | 1339.9 | -54 (-4.0 %) |
+| S7 | 1572 | 1632.9 | -61 (-3.7 %) |
+| S8 | 1124 | 1205.4 | -81 (-6.7 %) |
+
+Earlier runs: JEFF-3.2 ARO keff 1.09430 (+1109 pcm vs Ants), so the library does not explain the ARO offset. With the earlier simplified rod structure (bore filled with rod material): ARO 1.09306, critical state 0.99876.
+
+All seven comparable worths are below the Ants values. The reference is a nodal tutorial result, not the Serpent MC benchmark, so these are comparisons, not errors. The model is not validated: an independent MC reference (PHYSOR 2024 paper, Tuominen and Valtavirta) is needed.
 
 ## Known simplifications
 
