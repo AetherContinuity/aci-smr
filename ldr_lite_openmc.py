@@ -615,22 +615,17 @@ def build_core_3d(rod_insertions=None):
 # ======================================================================
 # 3c. VALIDATION TARGETS (cold 300 K, Task 3)
 # ======================================================================
-# Reference values: VTT Ants (nodal diffusion, Serpent group constants) results shown
-# in the slides "SMR modelling with Kraken" (VTT, 21/04/2024, PHYSOR 2024 workshop),
-# Task 3 demo, "all-rods-out (300 K)": initial keff 1.08117 and group worths.
-# These are a tutorial demonstration of the Kraken/Ants chain, NOT the Serpent
-# Monte Carlo benchmark reference (that is in the PHYSOR 2024 paper / results
-# package, not available here). Expect nodal-vs-MC differences; a state detail
-# (xenon, geometry revision R2/R3 vs R4) of the demo is not confirmed.
-# The second worth values once kept here (2454, 2538, 4301, 2370, 1677, 1647) belong
-# to a different state (04_fuel_cycle, 480 EFPD, 42.7 MW, Xe-135 present, keff 1.0)
-# and are not comparable to the cold fresh core; removed.
-# Observed ARO offset: ~+1000 pcm (ENDF/B-VIII.0), ~+1100 pcm (JEFF-3.2).
+# Reference values: VTT Serpent (continuous-energy MC, JEFF-3.2, spec revision R2),
+# Task 3 output of the benchmark results package (LDR_lite_Task_1_to_4_VTT_results.zip);
+# full data (assembly/axial powers, Ants 2-group) in reference/vtt_task3_results.json.
+# The earlier values 1.08117 / 2175.8 ... (Ants, Kraken slides 21/04/2024) differ from
+# the official VTT Ants output (keff 1.09188) and are NOT the benchmark reference.
 REFERENCE_300K = dict(
-    keff_aro=1.08117,
+    keff_aro=1.09395,
+    keff_critical=1.00083,
     rod_worth_pcm={
-        'R2': (2175.8,), 'R3': (2165.7,), 'R5': (2445.1,), 'R6': (3217.2,),
-        'S1': (858.6,), 'S4': (1339.9,), 'S7': (1632.9,), 'S8': (1205.4,),
+        'R2': (2154.6,), 'R3': (2140.8,), 'R5': (2422.6,), 'R6': (3122.7,),
+        'S1': (847.6,), 'S4': (1299.2,), 'S7': (1570.6,), 'S8': (1149.0,),
     },
 )
 

@@ -96,6 +96,7 @@ jobs:
           set -eo pipefail
           mkdir -p work && cd work
           cp ../ldr_lite_*.py ../ldr_postprocess.py .
+          cp -r ../reference .
           ARGS="--model ${{ inputs.model }} --particles ${{ inputs.particles }} --batches ${{ inputs.batches }} --inactive ${{ inputs.inactive }}"
           if [ "${{ inputs.model }}" = "assembly" ]; then ARGS="$ARGS --type ${{ inputs.assembly_type }}"; fi
           if [ "${{ inputs.model }}" = "core3d" ] && [ -n "${{ inputs.rod_group }}" ]; then ARGS="$ARGS --rod ${{ inputs.rod_group }}"; fi
