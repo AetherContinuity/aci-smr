@@ -1,0 +1,3 @@
+# Release audit — 2026-12-19
+
+Gitleaks v8.24.3 scanned 28 commits after fetching branches and tags (Actions run 50501624593). One generic-api-key finding: df98f8fa277bb9c6cdfd910910c8718ef717b315:.github/workflows/openmc.yml:54. Historical file inspected: value is the actions/cache key `endfb-viii.0-hdf5-v1`, not a credential. Classified false positive. No history rewrite or credential rotation indicated for this finding. No other findings reported by this scan; this is not a guarantee of absence of secrets. Scope excludes non-Git artifacts and unexamined metadata. Third-party rights and final license adoption remain open. Repository visibility unchanged.
