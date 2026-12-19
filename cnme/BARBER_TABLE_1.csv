@@ -1,0 +1,5 @@
+experiment,thermal_flux_n_cm2_s,resonance_flux_n_cm2_s,fast_flux_n_cm2_s,irradiation_h,reported_ge_atoms_cm3
+1,5e12,1.83e12,1.67e11,4.6,1e16
+2,3.76e12,3.76e10,1.52e11,60,1.2e17
+3,3.76e12,3.76e10,1.52e11,600,1.06e18
+4,3.01e12,3.01e10,1.22e11,60,8e16
