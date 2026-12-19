@@ -91,6 +91,31 @@ jobs:
           pathlib.Path('output/spectrum_summary.json').write_text(json.dumps(out,indent=2))
           print(json.dumps(out,indent=2))
           PY
+      - name: Mixed spectrum sensitivity matrix
+        run: |
+          python - <<'PY'
+          import numpy as np, pathlib, json, itertools, csv
+          rows=[]
+          for p in sorted(pathlib.Path('output').glob('*_294K_MT102.csv')):
+              e,x=np.loadtxt(p,delimiter=',',skiprows=1).T
+              def avg(a,b,T=None):
+                  if b>e[-1] or a<e[0]: raise ValueError('Unsupported energy range')
+                  g=np.unique(np.r_[a,e[(e>a)&(e<b)],np.geomspace(a,b,16384),b])
+                  w=g*np.exp(-g/(8.617333262e-5*T)) if T else 1/g
+                  return float(np.trapezoid(np.interp(g,e,x)*w,g)/np.trapezoid(w,g))
+              ep=avg(0.5,1e5); fast=avg(1e5,1e7)
+              for T in (250,294,400,600):
+                  th=avg(float(e[0]),0.5,T)
+                  for ratio,fep in itertools.product((10,25,50),(0,.01,.05,.10,.25)):
+                      ft=(1-fep)*ratio/(ratio+1); ff=(1-fep)/(ratio+1)
+                      rows.append(dict(isotope=p.name.split('_')[0],neutron_temperature_K=T,material_temperature_K=294,thermal_fast_ratio=ratio,epithermal_fraction=fep,thermal_fraction=ft,fast_fraction=ff,capture_barn=ft*th+fep*ep+ff*fast))
+          assert len(rows)==120
+          with open('output/mixed_spectrum.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=rows[0]); w.writeheader(); w.writerows(rows)
+          for iso in ('Ga69','Ga71'):
+              a=[r for r in rows if r['isotope']==iso]
+              print(json.dumps(dict(isotope=iso,minimum=min(a,key=lambda r:r['capture_barn']),maximum=max(a,key=lambda r:r['capture_barn']),reference=[r for r in a if r['neutron_temperature_K']==294 and r['thermal_fast_ratio']==25])))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
