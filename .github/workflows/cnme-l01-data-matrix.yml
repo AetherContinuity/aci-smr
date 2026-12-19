@@ -1,0 +1,58 @@
+name: CNME L01 data acquisition
+on:
+  workflow_dispatch:
+    inputs:
+      tendl_url:
+        description: Verified official TENDL-2017 archive URL (required for TENDL job)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - library: endfb80
+            url: https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz
+          - library: jeff32
+            url: https://anl.box.com/shared/static/pb94oxriiipezysu7w4r2qdoufc2epxv.xz
+          - library: tendl2017
+            url: ${{ inputs.tendl_url }}
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+      DATA_URL: ${{ matrix.url }}
+      LIBRARY: ${{ matrix.library }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check resources and protocol
+        run: |
+          nproc; free -h; df -h /
+          test -s cnme/CNME_L01_PROTOCOL.md
+      - name: Retrieve archive and record provenance
+        run: |
+          set -euo pipefail
+          mkdir -p output
+          case "$DATA_URL" in https://*) ;; *) exit 1;; esac
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 2 "$DATA_URL" -o library.archive
+          sha256sum library.archive > output/archive.sha256
+          tar -tf library.archive > archive-index.txt
+          wc -l archive-index.txt
+          if [ "$LIBRARY" = tendl2017 ]; then
+            grep -i 'gxs-709' archive-index.txt > candidates.txt
+          else
+            grep -E '(^|/)(Ga69|Ga71|N14|N15)\.h5$' archive-index.txt > candidates.txt
+          fi
+          wc -l candidates.txt
+          printf '%s\n' "$LIBRARY" > output/library.txt
+          printf '%s\n' 'Acquisition only; reaction data and reproduction not verified.' > output/status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: l01-${{ matrix.library }}-provenance
+          path: output/
