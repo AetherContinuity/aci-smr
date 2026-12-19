@@ -3,7 +3,7 @@ Frozen protocol unchanged. No reproduction calculation performed.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Barber Table 1 | Missing | Publisher table and article URLs inaccessible in this session |
+| Barber Table 1 | Verified | Publisher PDF p. 3; transcribed into BARBER_TABLE_1.csv |
 | SIMS numerical profiles | Missing | No digitization performed |
 | Electrical numerical measurement data | Missing | No digitization performed |
 | ENDF capture data | Missing | Not independently retrieved |
@@ -20,4 +20,7 @@ Sources:
 - https://www-nds.iaea.org/publications/tecdocs/sti-pub-1263.pdf (table 5.1)
 - https://doi.org/10.1080/00223131.2013.772447 (evaluation discusses discrepancies between measurement methods)
 
-Verified means source value checked, not validated for the irradiation spectrum. Different JENDL versions are not a coherent parameter set. No library selected, no tolerance changed. Barber values 1.68 and 4.61 b remain reported values. All gates INCONCLUSIVE. Obtain Table 1, figures and consistent evaluated library data before reproduction.
+Verified means source value checked, not validated for the irradiation spectrum. Different JENDL versions are not a coherent parameter set. No library selected, no tolerance changed. Barber values 1.68 and 4.61 b remain reported values. All gates INCONCLUSIVE. Table 1 obtained; obtain figures and consistent evaluated library data before reproduction.
+
+## Table 1 provenance
+Barber et al., Scientific Reports 10, 16295 (2020), DOI 10.1038/s41598-020-72862-2, CC BY 4.0. https://www.nature.com/articles/s41598-020-72862-2.pdf#page=3 . Numerical transcription into CSV, no derived values. Table reports group fluxes and durations, not explicit fluences or full spectra; Ge totals partly depend on modeled isotope ratios. No per-row uncertainties supplied in table. Figure 3 located on PDF p.4; numerical SIMS data not obtained. All gates remain INCONCLUSIVE.
