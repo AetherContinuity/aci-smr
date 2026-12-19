@@ -41,3 +41,15 @@ Sources: https://wwwndc.jaea.go.jp/cgi-bin/Tab80WWW.cgi?iso=Ga069&lib=J32 and ht
 ## Evaluated data acquisition routes
 ENDF/B-VIII.0 NNDC OpenMC HDF5 index explicitly lists neutron/Ga69.h5 and neutron/Ga71.h5: https://github.com/openmc-data-storage/ENDF-B-VIII.0-NNDC/blob/main/h5_files/cross_sections.xml . Index verified; binary files not downloaded or inspected, MT102 numerical data not verified.
 JENDL-5 neutron library and pointwise retrieval: https://wwwndc.jaea.go.jp/ftpnd/jendl/jendl-5-n.html and https://wwwndc.jaea.go.jp/ftpnd/evlret.html . Iwamoto et al. https://doi.org/10.1080/00223131.2022.2141903 section 2.3.1 confirms revised Ga-69 and Ga-71 evaluation based on Shibata et al. NEA JANIS source: https://tdb.oecd-nea.org/jcms/pl_39945/data-available-in-the-nea-database . JEFF numerical data still missing. No reproduction or transport calculation performed. All gates unchanged.
+
+## Executed data inspection — 2026-12-19
+Run https://github.com/AetherContinuity/aci-smr/actions/runs/50505650978, workflow commit 056204447f26e44fab2d3ff26bf1328dd6b1515b. Both jobs succeeded. Values extracted from processed HDF5 MT102 at 0.0253 eV, 294 K by linear interpolation.
+
+| Library | Isotope | barn | grid points | HDF5 SHA256 |
+|---|---|---:|---:|---|
+| ENDF/B-VIII.0 | Ga69 | 1.730051 | 6398 | eb130074f456752f0592fe427286f6de4a31031791a0942892404edc9890b8c2 |
+| ENDF/B-VIII.0 | Ga71 | 4.730308 | 6781 | aef0d749e3fb55d2e89c1bc8fbeb66fbb1b4e31ce47f63677f4f260449a2c788 |
+| JEFF-3.2 | Ga69 | 1.744189 | 15915 | 97358c746bacf2117f30f59e80a908b9d94ab525f756e4eea1a9097c7c239224 |
+| JEFF-3.2 | Ga71 | 4.592517 | 15318 | a15c5dd0ec16ef0d0be143ca1cc7bca9f2689174d971321733845e3199df03fa |
+
+Processed library values now numerically inspected; raw evaluation provenance and covariance not independently audited. Full spectra and experimental uncertainty remain missing. All Phase 0 gates remain INCONCLUSIVE. No reproduction run. Artifacts contain extracted curves and archive checksums; retention and redistribution terms require review before permanent archiving.
