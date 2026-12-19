@@ -116,6 +116,24 @@ jobs:
               a=[r for r in rows if r['isotope']==iso]
               print(json.dumps(dict(isotope=iso,minimum=min(a,key=lambda r:r['capture_barn']),maximum=max(a,key=lambda r:r['capture_barn']),reference=[r for r in a if r['neutron_temperature_K']==294 and r['thermal_fast_ratio']==25])))
           PY
+      - name: Conditional flux normalization sensitivity
+        run: |
+          python - <<'PY'
+          import csv,json,math,pathlib
+          groups={(r['isotope'],r['spectrum']):r['capture_barn'] for r in json.loads(pathlib.Path('output/spectrum_summary.json').read_text())}
+          rows=[]
+          with open('cnme/BARBER_TABLE_1.csv') as f:
+              for r in csv.DictReader(f):
+                  t,e,n=(float(r[k]) for k in ('thermal_flux_n_cm2_s','resonance_flux_n_cm2_s','fast_flux_n_cm2_s'))
+                  for iso in ('Ga69','Ga71'):
+                      for label,ct,ce in [('A',1,1),('B',2/math.sqrt(math.pi)*math.sqrt(294/293.4),1),('C',1,math.log(1e5/.5)),('D',2/math.sqrt(math.pi)*math.sqrt(294/293.4),math.log(1e5/.5))]:
+                          terms=[t*ct*groups[iso,'thermal']*1e-24,e*ce*groups[iso,'epithermal']*1e-24,n*groups[iso,'fast']*1e-24]
+                          rows.append(dict(experiment=r['experiment'],isotope=iso,scenario=label,thermal_rate_s=terms[0],epithermal_rate_s=terms[1],fast_rate_s=terms[2],capture_rate_s=sum(terms)))
+          assert len(rows)==32
+          with open('output/normalization_sensitivity.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
+          print(json.dumps(rows))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
