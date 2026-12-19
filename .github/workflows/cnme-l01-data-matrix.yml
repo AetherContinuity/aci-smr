@@ -1,11 +1,10 @@
 name: CNME L01 data acquisition
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cnme-l01-data-matrix.yml'
   workflow_dispatch:
-    inputs:
-      tendl_url:
-        description: Verified official TENDL-2017 archive URL (required for TENDL job)
-        required: true
-        type: string
 permissions:
   contents: read
 jobs:
@@ -22,7 +21,7 @@ jobs:
           - library: jeff32
             url: https://anl.box.com/shared/static/pb94oxriiipezysu7w4r2qdoufc2epxv.xz
           - library: tendl2017
-            url: ${{ inputs.tendl_url }}
+            url: https://git.oecd-nea.org/fispact/nuclear_data/-/raw/dd5629cb/TENDL2017data.tar.bz2
     env:
       OMP_NUM_THREADS: '4'
       OPENBLAS_NUM_THREADS: '4'
@@ -49,6 +48,7 @@ jobs:
             grep -E '(^|/)(Ga69|Ga71|N14|N15)\.h5$' archive-index.txt > candidates.txt
           fi
           wc -l candidates.txt
+          cp candidates.txt output/candidates.txt
           printf '%s\n' "$LIBRARY" > output/library.txt
           printf '%s\n' 'Acquisition only; reaction data and reproduction not verified.' > output/status.txt
       - uses: actions/upload-artifact@v4
