@@ -23,6 +23,9 @@ jobs:
       OMP_NUM_THREADS: '4'
       OPENBLAS_NUM_THREADS: '4'
     steps:
+      - uses: actions/checkout@v4
+      - name: Verify experimental input
+        run: test -s cnme/BARBER_TABLE_1.csv && sha256sum cnme/BARBER_TABLE_1.csv
       - name: Inspect runner
         run: nproc; free -h; df -h /
       - uses: actions/setup-python@v5
@@ -138,4 +141,8 @@ jobs:
         if: always()
         with:
           name: cnme-${{ matrix.library }}-inspection
-          path: output/
+          path: |
+            output/*.json
+            output/*.sha256
+            output/mixed_spectrum.csv
+            output/normalization_sensitivity.csv
