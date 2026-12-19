@@ -17,3 +17,15 @@ Use MT102 processed ENDF/B-VIII.0 and JEFF-3.2 at common 294 K. Compare native g
 | Ga71 | fast | 0.020266513 | 0.019672791 |
 
 Maximum relative grid change 3.512079163e-6 (ENDF Ga71 epithermal). This is a grid sensitivity check, not physical uncertainty or certified integration error. Fast range intentionally truncated at 10 MeV, not full library support. Common-grid plot not yet produced. No measured MURR spectrum, no mixed-spectrum reproduction, no Ge inventory. Phase 0A remains INCONCLUSIVE. No claim about electrical properties.
+
+## Mixed spectrum sensitivity run
+Run https://github.com/AetherContinuity/aci-smr/actions/runs/50508969647, commit 3f6d81dc98f84d9db63053c9d8a4a37daa37ad74. Success, 240 cases. Neutron temperatures 250/294/400/600 K, material 294 K, thermal/fast ratios 10/25/50, epithermal fractions 0/.01/.05/.10/.25. Group boundaries as above. Flux fractions thermal=(1-fep)*r/(r+1), fast=(1-fep)/(r+1).
+
+| Library | Isotope | Minimum b | Maximum b | Reference 294 K, 25:1, 0% ep b | 25% ep b |
+|---|---|---:|---:|---:|---:|
+| ENDF | Ga69 | 0.977697659 | 1.629547751 | 1.474263479 | 1.435466169 |
+| JEFF | Ga69 | 0.985853732 | 1.642897609 | 1.486379755 | 1.428996444 |
+| ENDF | Ga71 | 2.669984174 | 4.454820671 | 4.029531213 | 3.690689925 |
+| JEFF | Ga71 | 2.560048765 | 4.325055971 | 3.912155713 | 3.550004300 |
+
+All maxima at 250 K, ratio 50, ep=0. All minima at 600 K, ratio 10, ep=0 except JEFF Ga71 ep=.25. Scenario envelope is not a confidence interval. Full CSV in run artifacts; summary transcribed from logs. No measured spectrum or reproduction. Next verify experimental group definitions, flux normalization convention and original Table 1 before comparing against experiment. Phase 0A INCONCLUSIVE.
