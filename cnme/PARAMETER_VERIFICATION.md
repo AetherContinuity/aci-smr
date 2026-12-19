@@ -24,3 +24,16 @@ Verified means source value checked, not validated for the irradiation spectrum.
 
 ## Table 1 provenance
 Barber et al., Scientific Reports 10, 16295 (2020), DOI 10.1038/s41598-020-72862-2, CC BY 4.0. https://www.nature.com/articles/s41598-020-72862-2.pdf#page=3 . Numerical transcription into CSV, no derived values. Table reports group fluxes and durations, not explicit fluences or full spectra; Ge totals partly depend on modeled isotope ratios. No per-row uncertainties supplied in table. Figure 3 located on PDF p.4; numerical SIMS data not obtained. All gates remain INCONCLUSIVE.
+
+## Independent coherent historical library check
+JAEA JENDL-3.2, MT102, 300 K, verified source tables:
+
+| Quantity (barn) | Ga-69 | Ga-71 |
+|---|---:|---:|
+| 0.0253 eV | 2.201 | 3.710 |
+| Maxwellian average | 2.201 | 3.711 |
+| Resonance integral | 18.22 | 32.18 |
+| 14 MeV | 0.0007723 | 0.0007448 |
+| Fission spectrum average | 0.01692 | 0.01209 |
+
+Sources: https://wwwndc.jaea.go.jp/cgi-bin/Tab80WWW.cgi?iso=Ga069&lib=J32 and https://wwwndc.jaea.go.jp/cgi-bin/Tab80WWW.cgi?iso=Ga071&lib=J32 . Historical comparison only. Resonance integral is not a group-average cross section; fission spectrum average is not the measured MURR fast spectrum. Full energy-dependent data not obtained. ENDF and JEFF remain missing. Evaluation https://doi.org/10.1080/00223131.2013.772447 discusses revised resonance parameters. No reproduction performed; all gates remain INCONCLUSIVE.
