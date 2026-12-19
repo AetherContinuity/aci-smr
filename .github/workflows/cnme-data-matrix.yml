@@ -1,0 +1,75 @@
+name: CNME nuclear data inspection
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - library: endfb80
+            url: https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz
+          - library: jeff32
+            url: https://anl.box.com/shared/static/pb94oxriiipezysu7w4r2qdoufc2epxv.xz
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+    steps:
+      - name: Inspect runner
+        run: nproc; free -h; df -h /
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HDF5 reader
+        run: pip install h5py numpy
+      - name: Retrieve library and extract gallium only
+        env:
+          DATA_URL: ${{ matrix.url }}
+        run: |
+          set -euo pipefail
+          mkdir -p data output
+          curl --fail --location --retry 2 "$DATA_URL" -o library.tar.xz
+          sha256sum library.tar.xz > output/archive.sha256
+          tar -tJf library.tar.xz > output/archive-index.txt
+          grep -E '(^|/)Ga(69|71)\.h5$' output/archive-index.txt > gallium-files.txt
+          tar -xJf library.tar.xz -C data -T gallium-files.txt
+      - name: Inspect capture data without transport
+        run: |
+          python - <<'PY'
+          import pathlib, hashlib, json, h5py, numpy as np
+          result = []
+          for isotope in ('Ga69', 'Ga71'):
+              files = list(pathlib.Path('data').rglob(isotope + '.h5'))
+              if len(files) != 1:
+                  raise RuntimeError(f'{isotope}: expected one file, got {len(files)}')
+              p = files[0]
+              with h5py.File(p, 'r') as f:
+                  g = f[isotope]
+                  rx = g['reactions/reaction_102']
+                  for temp in g['energy']:
+                      if temp not in rx:
+                          continue
+                      e = g['energy'][temp][:]
+                      ds = rx[temp]['xs']
+                      xs = ds[:]
+                      start = int(ds.attrs['threshold_idx'])
+                      grid = e[start:]
+                      if len(grid) != len(xs):
+                          raise RuntimeError('Energy grid mismatch')
+                      np.savetxt(f'output/{isotope}_{temp}_MT102.csv', np.column_stack((grid,xs)), delimiter=',', header='energy_eV,capture_barn', comments='')
+                      result.append(dict(isotope=isotope,temperature=temp,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),points=len(xs),thermal_barn=float(np.interp(0.0253,grid,xs)) if grid[0]<=0.0253<=grid[-1] else None))
+          if {r['isotope'] for r in result} != {'Ga69','Ga71'}:
+              raise RuntimeError('Missing capture data')
+          pathlib.Path('output/summary.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cnme-${{ matrix.library }}-inspection
+          path: output/
