@@ -71,6 +71,26 @@ jobs:
           pathlib.Path('output/summary.json').write_text(json.dumps(result,indent=2))
           print(json.dumps(result,indent=2))
           PY
+      - name: Spectrum sensitivity on native energy grids
+        run: |
+          python - <<'PY'
+          import numpy as np, pathlib, json
+          out=[]
+          for p in sorted(pathlib.Path('output').glob('*_294K_MT102.csv')):
+              e,x=np.loadtxt(p,delimiter=',',skiprows=1).T
+              for name,a,b in [('thermal',0,0.5),('epithermal',0.5,1e5),('fast',1e5,1e7)]:
+                  lo=max(a,e[0])
+                  if b>e[-1] or (a>0 and lo>a): raise ValueError('Unsupported spectrum range')
+                  def integrate(n):
+                      g=np.unique(np.r_[lo,e[(e>lo)&(e<b)],np.geomspace(lo,b,n),b])
+                      w=g*np.exp(-g/(8.617333262e-5*294)) if name=='thermal' else 1/g
+                      return np.trapezoid(np.interp(g,e,x)*w,g)/np.trapezoid(w,g)
+                  v=integrate(4096); fine=integrate(16384)
+                  out.append(dict(isotope=p.name.split('_')[0],spectrum=name,lower_eV=float(lo),upper_eV=b,capture_barn=float(fine),relative_grid_change=float(abs(fine-v)/fine)))
+          if len(out)!=6: raise RuntimeError('Expected six spectrum cases')
+          pathlib.Path('output/spectrum_summary.json').write_text(json.dumps(out,indent=2))
+          print(json.dumps(out,indent=2))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
