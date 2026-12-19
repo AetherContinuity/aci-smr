@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install HDF5 reader
-        run: pip install h5py numpy
+        run: pip install h5py numpy==2.5.5 scipy==1.18.1
       - name: Retrieve library and extract gallium only
         env:
           DATA_URL: ${{ matrix.url }}
@@ -137,6 +137,8 @@ jobs:
               w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
           print(json.dumps(rows))
           PY
+      - name: Conditional reduced material inventory
+        run: python cnme/conditional_inventory.py output/normalization_sensitivity.csv output/conditional_inventory.csv
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -146,3 +148,4 @@ jobs:
             output/*.sha256
             output/mixed_spectrum.csv
             output/normalization_sensitivity.csv
+            output/conditional_inventory.csv
