@@ -1,6 +1,9 @@
 name: CNME nuclear data inspection
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cnme-data-matrix.yml']
 permissions:
   contents: read
 jobs:
