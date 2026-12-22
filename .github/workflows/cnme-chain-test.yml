@@ -1,0 +1,24 @@
+name: CNME chain verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['cnme/chain_solver.py', 'cnme/stiffness_benchmark.py', '.github/workflows/cnme-chain-test.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.5.5 scipy==1.18.1
+      - run: python cnme/chain_solver.py
+
+      - run: python cnme/stiffness_benchmark.py

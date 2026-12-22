@@ -1,0 +1,151 @@
+name: CNME nuclear data inspection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cnme-data-matrix.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - library: endfb80
+            url: https://anl.box.com/shared/static/uhbxlrx7hvxqw27psymfbhi7bx7s6u6a.xz
+          - library: jeff32
+            url: https://anl.box.com/shared/static/pb94oxriiipezysu7w4r2qdoufc2epxv.xz
+    env:
+      OMP_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify experimental input
+        run: test -s cnme/BARBER_TABLE_1.csv && sha256sum cnme/BARBER_TABLE_1.csv
+      - name: Inspect runner
+        run: nproc; free -h; df -h /
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HDF5 reader
+        run: pip install h5py numpy==2.5.5 scipy==1.18.1
+      - name: Retrieve library and extract gallium only
+        env:
+          DATA_URL: ${{ matrix.url }}
+        run: |
+          set -euo pipefail
+          mkdir -p data output
+          curl --fail --location --retry 2 "$DATA_URL" -o library.tar.xz
+          sha256sum library.tar.xz > output/archive.sha256
+          tar -tJf library.tar.xz > output/archive-index.txt
+          grep -E '(^|/)Ga(69|71)\.h5$' output/archive-index.txt > gallium-files.txt
+          tar -xJf library.tar.xz -C data -T gallium-files.txt
+      - name: Inspect capture data without transport
+        run: |
+          python - <<'PY'
+          import pathlib, hashlib, json, h5py, numpy as np
+          result = []
+          for isotope in ('Ga69', 'Ga71'):
+              files = list(pathlib.Path('data').rglob(isotope + '.h5'))
+              if len(files) != 1:
+                  raise RuntimeError(f'{isotope}: expected one file, got {len(files)}')
+              p = files[0]
+              with h5py.File(p, 'r') as f:
+                  g = f[isotope]
+                  rx = g['reactions/reaction_102']
+                  for temp in g['energy']:
+                      if temp not in rx:
+                          continue
+                      e = g['energy'][temp][:]
+                      ds = rx[temp]['xs']
+                      xs = ds[:]
+                      start = int(ds.attrs['threshold_idx'])
+                      grid = e[start:]
+                      if len(grid) != len(xs):
+                          raise RuntimeError('Energy grid mismatch')
+                      np.savetxt(f'output/{isotope}_{temp}_MT102.csv', np.column_stack((grid,xs)), delimiter=',', header='energy_eV,capture_barn', comments='')
+                      result.append(dict(isotope=isotope,temperature=temp,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),points=len(xs),thermal_barn=float(np.interp(0.0253,grid,xs)) if grid[0]<=0.0253<=grid[-1] else None))
+          if {r['isotope'] for r in result} != {'Ga69','Ga71'}:
+              raise RuntimeError('Missing capture data')
+          pathlib.Path('output/summary.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps(result,indent=2))
+          PY
+      - name: Spectrum sensitivity on native energy grids
+        run: |
+          python - <<'PY'
+          import numpy as np, pathlib, json
+          out=[]
+          for p in sorted(pathlib.Path('output').glob('*_294K_MT102.csv')):
+              e,x=np.loadtxt(p,delimiter=',',skiprows=1).T
+              for name,a,b in [('thermal',0,0.5),('epithermal',0.5,1e5),('fast',1e5,1e7)]:
+                  lo=max(a,e[0])
+                  if b>e[-1] or (a>0 and lo>a): raise ValueError('Unsupported spectrum range')
+                  def integrate(n):
+                      g=np.unique(np.r_[lo,e[(e>lo)&(e<b)],np.geomspace(lo,b,n),b])
+                      w=g*np.exp(-g/(8.617333262e-5*294)) if name=='thermal' else 1/g
+                      return np.trapezoid(np.interp(g,e,x)*w,g)/np.trapezoid(w,g)
+                  v=integrate(4096); fine=integrate(16384)
+                  out.append(dict(isotope=p.name.split('_')[0],spectrum=name,lower_eV=float(lo),upper_eV=b,capture_barn=float(fine),relative_grid_change=float(abs(fine-v)/fine)))
+          if len(out)!=6: raise RuntimeError('Expected six spectrum cases')
+          pathlib.Path('output/spectrum_summary.json').write_text(json.dumps(out,indent=2))
+          print(json.dumps(out,indent=2))
+          PY
+      - name: Mixed spectrum sensitivity matrix
+        run: |
+          python - <<'PY'
+          import numpy as np, pathlib, json, itertools, csv
+          rows=[]
+          for p in sorted(pathlib.Path('output').glob('*_294K_MT102.csv')):
+              e,x=np.loadtxt(p,delimiter=',',skiprows=1).T
+              def avg(a,b,T=None):
+                  if b>e[-1] or a<e[0]: raise ValueError('Unsupported energy range')
+                  g=np.unique(np.r_[a,e[(e>a)&(e<b)],np.geomspace(a,b,16384),b])
+                  w=g*np.exp(-g/(8.617333262e-5*T)) if T else 1/g
+                  return float(np.trapezoid(np.interp(g,e,x)*w,g)/np.trapezoid(w,g))
+              ep=avg(0.5,1e5); fast=avg(1e5,1e7)
+              for T in (250,294,400,600):
+                  th=avg(float(e[0]),0.5,T)
+                  for ratio,fep in itertools.product((10,25,50),(0,.01,.05,.10,.25)):
+                      ft=(1-fep)*ratio/(ratio+1); ff=(1-fep)/(ratio+1)
+                      rows.append(dict(isotope=p.name.split('_')[0],neutron_temperature_K=T,material_temperature_K=294,thermal_fast_ratio=ratio,epithermal_fraction=fep,thermal_fraction=ft,fast_fraction=ff,capture_barn=ft*th+fep*ep+ff*fast))
+          assert len(rows)==120
+          with open('output/mixed_spectrum.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=rows[0]); w.writeheader(); w.writerows(rows)
+          for iso in ('Ga69','Ga71'):
+              a=[r for r in rows if r['isotope']==iso]
+              print(json.dumps(dict(isotope=iso,minimum=min(a,key=lambda r:r['capture_barn']),maximum=max(a,key=lambda r:r['capture_barn']),reference=[r for r in a if r['neutron_temperature_K']==294 and r['thermal_fast_ratio']==25])))
+          PY
+      - name: Conditional flux normalization sensitivity
+        run: |
+          python - <<'PY'
+          import csv,json,math,pathlib
+          groups={(r['isotope'],r['spectrum']):r['capture_barn'] for r in json.loads(pathlib.Path('output/spectrum_summary.json').read_text())}
+          rows=[]
+          with open('cnme/BARBER_TABLE_1.csv') as f:
+              for r in csv.DictReader(f):
+                  t,e,n=(float(r[k]) for k in ('thermal_flux_n_cm2_s','resonance_flux_n_cm2_s','fast_flux_n_cm2_s'))
+                  for iso in ('Ga69','Ga71'):
+                      for label,ct,ce in [('A',1,1),('B',2/math.sqrt(math.pi)*math.sqrt(294/293.4),1),('C',1,math.log(1e5/.5)),('D',2/math.sqrt(math.pi)*math.sqrt(294/293.4),math.log(1e5/.5))]:
+                          terms=[t*ct*groups[iso,'thermal']*1e-24,e*ce*groups[iso,'epithermal']*1e-24,n*groups[iso,'fast']*1e-24]
+                          rows.append(dict(experiment=r['experiment'],isotope=iso,scenario=label,thermal_rate_s=terms[0],epithermal_rate_s=terms[1],fast_rate_s=terms[2],capture_rate_s=sum(terms)))
+          assert len(rows)==32
+          with open('output/normalization_sensitivity.csv','w') as f:
+              w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
+          print(json.dumps(rows))
+          PY
+      - name: Conditional reduced material inventory
+        run: python cnme/conditional_inventory.py output/normalization_sensitivity.csv output/conditional_inventory.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cnme-${{ matrix.library }}-inspection
+          path: |
+            output/*.json
+            output/*.sha256
+            output/mixed_spectrum.csv
+            output/normalization_sensitivity.csv
+            output/conditional_inventory.csv

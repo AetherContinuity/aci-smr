@@ -1,4 +1,8 @@
-# aci-smr: LDR lite benchmark OpenMC model
+# ACI-SMR — Computational research
+
+This repository contains two distinct research tracks: the LDR lite benchmark model and [CNME Phase 0](cnme/PHASE_0_PROTOCOL.md), a reactor-independent materials research protocol. Neither track is independently validated.
+
+## LDR lite benchmark OpenMC model
 
 OpenMC model of VTT's LDR lite benchmark (public version of the LDR-50 district heating SMR), Task 3 (cold zero-power initial core, 300 K).
 
@@ -6,7 +10,7 @@ Source: Komu, Tuominen, Valtavirta, "LDR lite benchmark specifications", LDR-PUB
 
 ## Status
 
-**The model has never been run.** Syntax and structural consistency (counts, symmetry, no guide-tube collisions, axial elevations) are checked, but no transport run has been done. Passing those checks is not validation.
+Transport calculations have been reported below. Structural checks and completed calculations do not constitute independent validation.
 
 ## Files
 
@@ -71,12 +75,12 @@ Group worths (ENDF/B-VIII.0), pcm. Statistical uncertainty about +/-32 pcm each 
 
 Earlier runs: JEFF-3.2 ARO keff 1.09430 (+1109 pcm vs Ants), so the library does not explain the ARO offset. With the earlier simplified rod structure (bore filled with rod material): ARO 1.09306, critical state 0.99876.
 
-All seven comparable worths are below the Ants values. The reference is a nodal tutorial result, not the Serpent MC benchmark, so these are comparisons, not errors. The model is not validated: an independent MC reference (PHYSOR 2024 paper, Tuominen and Valtavirta) is needed.
+All eight comparable worths are below the Ants values. The reference is a nodal tutorial result, not the Serpent MC benchmark, so these are comparisons, not errors. The model is not validated: an independent MC reference (PHYSOR 2024 paper, Tuominen and Valtavirta) is needed.
 
 ## Known simplifications
 
 - Spacer grids (Table 3, Figs 16-19) are modeled in the 3D core: per-pin egg-crates and the assembly sleeve. Not in the 2D models.
 - ARO has every control rod cluster parked with its Inconel bottom at the top of the active fuel (R4 2.3.2.4), so absorber sits above the core
-- Control rod radial structure simplified (He gaps of Figs 13-15 omitted)
+- The earlier simplifications description conflicts with the later results description; the exact implemented radial structure requires code and run provenance verification.
 - Reflector: SS304 cylinder to 91 cm with the assembly positions cut out, as in Fig 3
 - Vacuum boundaries top, bottom and radially

@@ -1,0 +1,9 @@
+# Logan comparison — exploratory literature evidence
+2026-12-19. Primary publisher HTML retrieved via search: https://pubs.rsc.org/en/content/articlehtml/2020/ma/d0ma00017e . Logan et al., Materials Advances 1 (2020) 45–53, DOI 10.1039/D0MA00017E. Direct DOI and Zenodo record access failed; actual supplementary inputs and outputs not retrieved in this action.
+Methods: FISPACT-II, TENDL-2017 neutron/proton cross sections, UKAEDD-12 decay, 709 neutron groups, 162 proton groups. Twelve neutron spectra, six proton energies. Neutron fluence 3.6e17 cm^-2. Not MURR-specific. Table 2 attributes Ge shallow donor 0.03 eV, C deep acceptor 0.9–1 eV, Zn acceptor 0.34–0.364 eV; B unclassified, H complex-dependent.
+Table 5 selected GaN results at 50 days, units atoms/cm3 (donor-class, acceptor-class):
+All-thermal 4.6e16, 2.9e16
+HFIR-highres 2.6e16, 1.2e16
+PWR-UO2-40GWd 1.4e16, 2.3e15
+Ratios approximately 63%, 46%, 16%. These are aggregate chemical classifications, not carrier concentrations or conductivity reductions. Authors assume parent sublattice occupancy and fully annealed lattice; actual activation and compensation unresolved. No direct transfer to Barber. Fig 4 identifies Ge, B, C, Zn among important products. Section 3.1 compares earlier WWR-c experiment with surrogate spectra, not Barber. 
+Next: retrieve supplementary tabulations and archived inputs/outputs from https://github.com/jvl2xv/GaN_Ga2O3_TransmutationDoping and https://doi.org/10.5281/zenodo.3462165; identify isotope-specific carbon and zinc channels, normalization, time and initial composition. Consider separate preregistered computational benchmark against all-thermal case; do not extend frozen Barber reproduction or infer electrical properties. No new calculation, no scenario selected. Phase 0A INCONCLUSIVE; 0B/0C not opened.
