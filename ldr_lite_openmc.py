@@ -60,6 +60,9 @@ PLAIN_FUEL = {
 }
 
 
+CORE_HALF = 3.5 * ASSEMBLY_PITCH   # 75.26 cm: half-width of the 7x7 assembly grid
+
+
 # Carbon handling: the spec gives natural carbon ('C0'). ENDF/B-VII.1 provides
 # C0, but ENDF/B-VIII.0 provides only C12/C13. With the recommended VIII.0
 # library keep this False (C0 is split by natural abundance); set True for VII.1.
@@ -235,6 +238,16 @@ def _fissionable_source(lower_left, upper_right):
         return openmc.IndependentSource(space=box, constraints={'fissionable': True})
 
 
+def _entropy_mesh(half, z_lo, z_hi, nz=6):
+    """Shannon-entropy mesh over the core (7x7 assemblies x nz axial layers),
+    used to judge source convergence (inactive batches)."""
+    mesh = openmc.RegularMesh()
+    mesh.dimension = [7, 7, nz]
+    mesh.lower_left = (-half, -half, z_lo)
+    mesh.upper_right = (half, half, z_hi)
+    return mesh
+
+
 def _settings(particles=20000, batches=150, inactive=30):
     s = openmc.Settings()
     s.particles = particles
@@ -290,7 +303,7 @@ def build_core():
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=200, inactive=50)
-    s.source = _fissionable_source((-60, -60, 0), (60, 60, 100))
+    s.source = _fissionable_source((-CORE_HALF, -CORE_HALF, 0), (CORE_HALF, CORE_HALF, 100))
     return openmc.Model(geom, materials_collection(m), s)
 
 
@@ -462,7 +475,7 @@ def axial_tube(m, insertion=None, section='regulating', name='tube'):
     return openmc.Universe(name=name, cells=cells)
 
 
-def axial_assembly_universe(type_id, m, rod_insertion=None):
+def axial_assembly_universe(type_id, m, rod_insertion=None, section='regulating'):
     """3D assembly with spacer grids. rod_insertion: None=ARO; else fraction (0,1].
     The 17x17 pin lattice sits inside |x|,|y| < 10.70864; the grid sleeve
     occupies 10.70864..10.74798 (Zircaloy, steel for the top grid) and the rest
@@ -475,7 +488,7 @@ def axial_assembly_universe(type_id, m, rod_insertion=None):
     # guide tubes: coolant if ARO, else control rod of the active section type
     if rod_insertion is not None:
         gt = axial_tube(m, insertion=rod_insertion,
-                        section=axial_assembly_universe._section, name=f'A{type_id}_gt')
+                        section=section, name=f'A{type_id}_gt')
     else:
         gt = axial_tube(m, insertion=None, name=f'A{type_id}_gt')
 
@@ -506,7 +519,6 @@ def axial_assembly_universe(type_id, m, rod_insertion=None):
         fill = m['water'] if gi is None else _sleeve_material(GRID_KIND[gi], m)
         cells.append(openmc.Cell(fill=fill, region=ring & band))
     return openmc.Universe(cells=cells)
-axial_assembly_universe._section = 'regulating'
 
 
 def add_task3_tallies(model):
@@ -582,9 +594,8 @@ def build_core_3d(rod_insertions=None):
     def asm_for(row, col, type_id):
         group = CR_GROUP_MAP[row][col]
         frac = rod_insertions.get(group, 0.0)
-        axial_assembly_universe._section = ('regulating' if group in REGULATING_GROUPS
-                                            else 'safety')
-        return axial_assembly_universe(type_id, m, rod_insertion=frac)
+        section = 'regulating' if group in REGULATING_GROUPS else 'safety'
+        return axial_assembly_universe(type_id, m, rod_insertion=frac, section=section)
 
     n = len(CORE_LOADING_FIG4)
     refl = openmc.Universe(cells=[openmc.Cell(fill=m['ss'])])
@@ -606,7 +617,12 @@ def build_core_3d(rod_insertions=None):
     geom = openmc.Geometry([core_cell, down_cell])
 
     s = _settings(particles=40000, batches=250, inactive=60)
-    s.source = _fissionable_source((-60, -60, ACTIVE_BOTTOM), (60, 60, ACTIVE_BOTTOM + ACTIVE_HEIGHT))
+    # Source box must cover ALL 37 assemblies (half-width 3.5 pitches = 75.26 cm).
+    # A +-60 cm box left the outer ring (centres at +-64.5 cm) without initial
+    # source, which slows convergence of the edge assemblies' power.
+    s.source = _fissionable_source((-CORE_HALF, -CORE_HALF, ACTIVE_BOTTOM),
+                                   (CORE_HALF, CORE_HALF, ACTIVE_BOTTOM + ACTIVE_HEIGHT))
+    s.entropy_mesh = _entropy_mesh(CORE_HALF, ACTIVE_BOTTOM, ACTIVE_BOTTOM + ACTIVE_HEIGHT)
     model = openmc.Model(geom, materials_collection(m), s)
     add_task3_tallies(model)
     return model
@@ -651,6 +667,7 @@ if __name__ == '__main__':
     ap.add_argument('--particles', type=int, default=None, help='override particles/batch')
     ap.add_argument('--batches', type=int, default=None, help='override total batches')
     ap.add_argument('--inactive', type=int, default=None, help='override inactive batches')
+    ap.add_argument('--seed', type=int, default=None, help='random seed (default: OpenMC default)')
     ap.add_argument('--run', action='store_true')
     args = ap.parse_args()
 
@@ -667,6 +684,7 @@ if __name__ == '__main__':
     if args.particles: model.settings.particles = args.particles
     if args.batches: model.settings.batches = args.batches
     if args.inactive is not None: model.settings.inactive = args.inactive
+    if args.seed is not None: model.settings.seed = args.seed
     model.export_to_model_xml()
     print(f'Exported {args.model} model to model.xml')
     if args.run:

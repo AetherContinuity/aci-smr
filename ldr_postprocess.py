@@ -11,11 +11,10 @@ directory and reports:
     compared to VTT Serpent.
 
 For a rod-worth run, pass the ARO keff so the worth is computed and compared:
-    python ldr_postprocess.py --aro 1.0812 --group R3
+    python ldr_postprocess.py --aro 1.0937 --group R3
 (the script reads the rodded keff from the current statepoint).
 
-Requires: openmc (for StatePoint), numpy, matplotlib. Runs inside the same
-Termux OpenMC python environment used for the calculation.
+Requires: openmc (for StatePoint), numpy, matplotlib (installed by the Actions workflow).
 """
 
 import argparse
@@ -63,6 +62,42 @@ def mesh_2d(tally, nx, ny):
     return data.reshape((ny, nx))
 
 
+def report_entropy(sp):
+    """Shannon entropy: source-convergence check. A drift of the active-batch
+    entropy (or an inactive phase still moving at its end) means the power
+    distribution is not converged even if keff looks stable."""
+    try:
+        h = np.array(sp.entropy, dtype=float)
+    except Exception:
+        h = np.array([])
+    if h.size < 20:
+        print('\nShannon entropy: not available')
+        return
+    n_in = int(sp.n_inactive)
+    act = h[n_in:]
+    half = len(act) // 2
+    tail = h[max(0, n_in - 20):n_in]
+    print(f'\nShannon entropy: batch 1 {h[0]:.4f}; last 20 inactive {tail.mean():.4f}; '
+          f'active 1st half {act[:half].mean():.4f}, 2nd half {act[half:].mean():.4f}; '
+          f'active std {act.std():.4f}')
+    drift = abs(act[half:].mean() - act[:half].mean())
+    flag = 'OK' if drift < 3 * act.std() / np.sqrt(max(half, 1)) * np.sqrt(2) else 'DRIFT: source not converged'
+    print(f'  active-batch half-to-half drift {drift:.4f} -> {flag}')
+    gap = abs(act[:half].mean() - tail.mean())
+    if gap > 3 * act.std():
+        print(f'  WARNING: entropy still {gap:.4f} away from its active level at the end of '
+              f'the inactive phase; inactive batches too few')
+
+
+def symmetry_check(a_norm, fuel):
+    """The loading and rod map have 4-fold symmetry, so a converged power map
+    must too. Report the largest deviation from the 4-fold average."""
+    sym = (a_norm + np.rot90(a_norm) + np.rot90(a_norm, 2) + np.rot90(a_norm, 3)) / 4.0
+    dev = np.where(fuel > 0, (a_norm / np.where(sym > 0, sym, 1.0) - 1.0) * 100.0, 0.0)
+    print(f'  4-fold symmetry: max deviation from symmetric average {np.abs(dev).max():.2f} % '
+          f'(statistical noise alone should be well below 1 %)')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--file', default=None, help='statepoint file (default: newest)')
@@ -80,6 +115,8 @@ def main():
     k = sp.keff
     kn, ks = float(k.nominal_value), float(k.std_dev)
     print(f'\nkeff = {kn:.5f} +/- {ks:.5f}')
+
+    report_entropy(sp)
 
     state = 'critical' if args.critical else 'aro'
     # power distributions are compared only for the ARO and critically rodded states
@@ -126,6 +163,7 @@ def main():
             for r in range(7):
                 print('  ' + ' '.join(f'{a_norm[r, c]:5.2f}' if fuel[r, c] else '  .  '
                                       for c in range(7)))
+            symmetry_check(a_norm, fuel)
             if ref_all:
                 compare_assembly(a_norm, fuel, ref_all['assembly_norm_' + state])
             if plt:

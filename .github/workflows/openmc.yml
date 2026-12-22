@@ -31,6 +31,9 @@ on:
       inactive:
         description: "Inactive batches"
         default: "10"
+      seed:
+        description: "Random seed (empty = OpenMC default)"
+        default: ""
 
 jobs:
   run:
@@ -92,20 +95,29 @@ jobs:
         env:
           OPENMC_CROSS_SECTIONS: ${{ steps.xs.outputs.xml }}
           OMP_NUM_THREADS: 4
+          IN_MODEL: ${{ inputs.model }}
+          IN_TYPE: ${{ inputs.assembly_type }}
+          IN_ROD: ${{ inputs.rod_group }}
+          IN_ARO: ${{ inputs.aro_keff }}
+          IN_PARTICLES: ${{ inputs.particles }}
+          IN_BATCHES: ${{ inputs.batches }}
+          IN_INACTIVE: ${{ inputs.inactive }}
+          IN_SEED: ${{ inputs.seed }}
         run: |
           set -eo pipefail
           mkdir -p work && cd work
           cp ../ldr_lite_*.py ../ldr_postprocess.py .
           cp -r ../reference .
-          ARGS="--model ${{ inputs.model }} --particles ${{ inputs.particles }} --batches ${{ inputs.batches }} --inactive ${{ inputs.inactive }}"
-          if [ "${{ inputs.model }}" = "assembly" ]; then ARGS="$ARGS --type ${{ inputs.assembly_type }}"; fi
-          if [ "${{ inputs.model }}" = "core3d" ] && [ -n "${{ inputs.rod_group }}" ]; then ARGS="$ARGS --rod ${{ inputs.rod_group }}"; fi
+          ARGS="--model $IN_MODEL --particles $IN_PARTICLES --batches $IN_BATCHES --inactive $IN_INACTIVE"
+          if [ "$IN_MODEL" = "assembly" ]; then ARGS="$ARGS --type $IN_TYPE"; fi
+          if [ "$IN_MODEL" = "core3d" ] && [ -n "$IN_ROD" ]; then ARGS="$ARGS --rod $IN_ROD"; fi
+          if [ -n "$IN_SEED" ]; then ARGS="$ARGS --seed $IN_SEED"; fi
           python ldr_lite_openmc.py $ARGS --run
-          if [ "${{ inputs.model }}" = "core3d" ]; then
+          if [ "$IN_MODEL" = "core3d" ]; then
             POST=""
-            case "${{ inputs.rod_group }}" in *=*) POST="--critical" ;; esac
-            if [ -n "${{ inputs.rod_group }}" ] && [ -n "${{ inputs.aro_keff }}" ] && [ -z "$POST" ]; then
-              POST="--aro ${{ inputs.aro_keff }} --group ${{ inputs.rod_group }}"
+            case "$IN_ROD" in *=*) POST="--critical" ;; esac
+            if [ -n "$IN_ROD" ] && [ -n "$IN_ARO" ] && [ -z "$POST" ]; then
+              POST="--aro $IN_ARO --group $IN_ROD"
             fi
             python ldr_postprocess.py $POST
           fi
